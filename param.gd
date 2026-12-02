@@ -1,0 +1,249 @@
+@tool
+class_name KitParam
+extends RefCounted
+## One declarative entry of a parameter form (KitParamForm). Build with the static
+## constructors, then chain options:
+##
+##   KitParam.num(design, &"real_seconds_per_day", "Day length").limits(10, 7200, 1).unit(&"s") \
+##       .hint(func() -> String: return "= %s" % KitFormat.dur(design.real_seconds_per_day)) \
+##       .tip("Shown as the field's tooltip.")
+##   KitParam.auto(design, &"moon_radius_km")          # range / unit / label read from @export
+##
+## `kind` picks the widget builder registered in KitParamForm (add your own with
+## KitParamForm.register_widget(&"my_kind", builder) and KitParam.custom(&"my_kind", ...)).
+
+var kind: StringName
+var target: Object
+var prop: StringName
+var label := ""
+## Second line of a section header (short description).
+var subtitle := ""
+var tooltip := ""
+var unit_id: StringName = &""
+var min_value := 0.0
+var max_value := 100.0
+var step_value := 0.01
+var allow_greater := true
+var allow_lesser := false
+var choices: Array = []
+## Callable() -> String shown under the widget (refreshed after every re-solve).
+var hint_fn := Callable()
+## Callable() -> bool; hides the entry when false.
+var visible_fn := Callable()
+## Rebuild the whole form after this value changes (structure depends on it).
+var rebuild_on_change := false
+## Show a "reset to default" arrow when the form style asks for it.
+var resettable := true
+## Generic payload for custom kinds / callbacks (button action, list schema…).
+var data: Dictionary = {}
+
+
+static func _make(k: StringName, obj: Object, p: StringName, l: String) -> KitParam:
+	var r := KitParam.new()
+	r.kind = k
+	r.target = obj
+	r.prop = p
+	r.label = l if l != "" else String(p).capitalize()
+	return r
+
+
+# ------------------------------------------------------------------ constructors
+
+static func num(obj: Object, p: StringName, l := "") -> KitParam:
+	return _make(&"num", obj, p, l)
+
+
+static func check(obj: Object, p: StringName, l := "") -> KitParam:
+	return _make(&"bool", obj, p, l)
+
+
+static func choice(obj: Object, p: StringName, l: String, items: Array) -> KitParam:
+	var r := _make(&"enum", obj, p, l)
+	r.choices = items
+	return r
+
+
+static func color(obj: Object, p: StringName, l := "") -> KitParam:
+	return _make(&"color", obj, p, l)
+
+
+static func text(obj: Object, p: StringName, l := "") -> KitParam:
+	return _make(&"text", obj, p, l)
+
+
+## Vector3 as three spin boxes (x / y / z).
+static func vec3(obj: Object, p: StringName, l := "") -> KitParam:
+	var r := _make(&"vec3", obj, p, l)
+	r.limits(-5, 5, 0.01)
+	return r
+
+
+## Value (String / StringName / int…) picked from `values`; "" shown as `empty_label`.
+## Unlike choice() (which stores the index), this stores the value itself.
+static func pick(obj: Object, p: StringName, l: String, values: Array, empty_label := "none") -> KitParam:
+	var r := _make(&"pick", obj, p, l)
+	r.choices = values
+	r.data.empty_label = empty_label
+	return r
+
+
+## Array[StringName] edited as a row of toggles (order kept as in `values`).
+static func flags(obj: Object, p: StringName, l: String, values: Array) -> KitParam:
+	var r := _make(&"flags", obj, p, l)
+	r.choices = values
+	return r
+
+
+## Reads type, range, step, suffix and enum names from the property's @export hints.
+static func auto(obj: Object, p: StringName, l := "") -> KitParam:
+	for info in obj.get_property_list():
+		if info.name != String(p):
+			continue
+		var hint: int = info.hint
+		var hs: String = info.hint_string
+		match info.type:
+			TYPE_BOOL:
+				return check(obj, p, l)
+			TYPE_COLOR:
+				return color(obj, p, l)
+			TYPE_STRING, TYPE_STRING_NAME:
+				return text(obj, p, l)
+			TYPE_INT when hint == PROPERTY_HINT_ENUM:
+				var names: Array = []
+				for part in hs.split(","):
+					names.append(part.get_slice(":", 0).strip_edges())
+				return choice(obj, p, l, names)
+		var r := num(obj, p, l)
+		if info.type == TYPE_INT:
+			r.step_value = 1.0
+		if hint == PROPERTY_HINT_RANGE:
+			var parts := hs.split(",")
+			if parts.size() >= 2:
+				r.limits(parts[0].to_float(), parts[1].to_float(), parts[2].to_float() if parts.size() > 2 and parts[2].is_valid_float() else r.step_value)
+			for part in parts:
+				if part.begins_with("suffix:"):
+					r.unit(StringName(part.trim_prefix("suffix:")))
+		return r
+	push_warning("KitParam.auto: no property '%s' on %s" % [p, obj])
+	return note("(missing property %s)" % p)
+
+
+## Starts a section. With a card style, the parameters after it go inside the card.
+static func section(title: String, subtitle_ := "") -> KitParam:
+	var r := _make(&"section", null, &"", title)
+	r.subtitle = subtitle_
+	return r
+
+
+static func sub(title: String, on_remove := Callable()) -> KitParam:
+	var r := _make(&"sub", null, &"", title)
+	r.data.on_remove = on_remove
+	return r
+
+
+static func note(text_: String) -> KitParam:
+	return _make(&"note", null, &"", text_)
+
+
+## Rich-text block whose content comes from fn() -> String (bbcode), refreshed with the form.
+static func info(fn: Callable) -> KitParam:
+	var r := _make(&"info", null, &"", " ")
+	r.hint_fn = fn
+	return r
+
+
+static func button(l: String, action: Callable) -> KitParam:
+	var r := _make(&"button", null, &"", l)
+	r.data.action = action
+	return r
+
+
+## Editable array of Resources: each item shows item_schema(item, index) -> Array[KitParam]
+## under a header with a remove button; `factory()` -> Resource enables "+ Add".
+## title_fn(item) -> String names each item (default: display_name or index).
+static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
+		factory := Callable(), title_fn := Callable()) -> KitParam:
+	var r := _make(&"list", obj, p, l)
+	r.data.item_schema = item_schema
+	r.data.factory = factory
+	r.data.title_fn = title_fn
+	return r
+
+
+## list(): each item's title can be renamed by double-clicking it (edits `prop`
+## of the item, e.g. display_name), instead of a separate name field.
+func renamable(prop: StringName = &"display_name") -> KitParam:
+	data.rename_prop = prop
+	return self
+
+
+## Any widget kind registered with KitParamForm.register_widget().
+static func custom(k: StringName, obj: Object = null, p: StringName = &"", l := "", payload := {}) -> KitParam:
+	var r := _make(k, obj, p, l)
+	r.data = payload
+	return r
+
+
+# ------------------------------------------------------------------ options (chainable)
+
+func limits(lo: float, hi: float, step := -1.0) -> KitParam:
+	min_value = lo
+	max_value = hi
+	allow_lesser = lo < 0.0
+	if step > 0.0:
+		step_value = step
+	return self
+
+
+func unit(u: StringName) -> KitParam:
+	unit_id = u
+	return self
+
+
+func hint(fn: Callable) -> KitParam:
+	hint_fn = fn
+	return self
+
+
+func tip(t: String) -> KitParam:
+	tooltip = t
+	return self
+
+
+func visible_if(fn: Callable) -> KitParam:
+	visible_fn = fn
+	return self
+
+
+func rebuilds() -> KitParam:
+	rebuild_on_change = true
+	return self
+
+
+## Merges extra options into `data` (e.g. {"add_label": "Long cycle"} for lists).
+func with_data(extra: Dictionary) -> KitParam:
+	data.merge(extra, true)
+	return self
+
+
+func no_reset() -> KitParam:
+	resettable = false
+	return self
+
+
+func strict() -> KitParam:
+	allow_greater = false
+	allow_lesser = false
+	return self
+
+
+# ------------------------------------------------------------------ value access
+
+func get_value() -> Variant:
+	return target.get(prop) if target else null
+
+
+## Default declared in the target's script (`var x := 4.5`), or null.
+func default_value() -> Variant:
+	var sc := target.get_script() as Script if target else null
+	return sc.get_property_default_value(prop) if sc else null
