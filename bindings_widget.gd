@@ -9,8 +9,8 @@ extends VBoxContainer
 ##   KitParam.custom(&"bindings", input_bindings, &"actions", "Actions")
 ##   KitBindingsWidget.snapshot(input_bindings)     # after loading / saving it (reset target)
 ##
-## Works with any resource whose `actions` array holds objects with these properties
-## (e.g. the game's InputBindings / ActionBinding):
+## Edits a KitInputBindings (or any resource whose `actions` array holds objects
+## with these properties):
 ##   action: StringName · keys: PackedStringArray (OS key names) · joy_buttons:
 ##   PackedInt32Array · joy_axis: int (-1 none) · joy_axis_sign: float · deadzone: float
 ##   (optional: mouse_buttons: PackedInt32Array)
