@@ -35,9 +35,10 @@ func _init() -> void:
 	sb.content_margin_bottom = 3
 	add_theme_stylebox_override(&"panel", sb)
 	_flow = HFlowContainer.new()
-	_flow.add_theme_constant_override(&"h_separation", 4)
+	_flow.add_theme_constant_override(&"h_separation", 2)
 	_flow.add_theme_constant_override(&"v_separation", 2)
 	_flow.mouse_filter = MOUSE_FILTER_PASS
+	_flow.size_flags_vertical = SIZE_SHRINK_CENTER
 	add_child(_flow)
 
 
@@ -67,8 +68,8 @@ static func make_tag(t: Dictionary) -> Control:
 	idle.border_color = Color(0, 0, 0, 0)
 	idle.set_border_width_all(1)
 	idle.set_corner_radius_all(4)
-	idle.content_margin_left = 5
-	idle.content_margin_right = 3
+	idle.content_margin_left = 4
+	idle.content_margin_right = 1
 	idle.content_margin_top = 1
 	idle.content_margin_bottom = 1
 	var hover := idle.duplicate() as StyleBoxFlat
@@ -94,34 +95,54 @@ static func make_tag(t: Dictionary) -> Control:
 		pl.add_theme_font_size_override(&"font_size", 11)
 		pl.add_theme_color_override(&"font_color", tint)
 		pl.mouse_filter = Control.MOUSE_FILTER_PASS
+		_bare(pl)
 		h.add_child(pl)
 	var l := Label.new()
 	l.text = t.get("text", "")
 	l.add_theme_color_override(&"font_color", WARN if warn else TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	_bare(l)
 	h.add_child(l)
-	var x: Button = null
+	# ✕: plain text (a Button carries theme padding), clickable, only seen on hover.
+	var x: Label = null
 	var rm: Callable = t.get("on_remove", Callable())
 	if rm.is_valid():
-		x = Button.new()
+		x = Label.new()
 		x.text = "✕"
-		x.flat = true
-		x.focus_mode = Control.FOCUS_NONE
 		x.tooltip_text = "Remove " + l.text
+		x.mouse_filter = Control.MOUSE_FILTER_STOP
+		x.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		x.add_theme_font_size_override(&"font_size", 10)
 		x.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.6))
-		x.add_theme_color_override(&"font_hover_color", WARN)
-		for st in [&"normal", &"hover", &"pressed", &"focus"]:
-			x.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		x.modulate.a = 0.0  # hidden but keeps its room: hovering moves nothing
-		x.pressed.connect(rm)
+		x.modulate.a = 0.0  # hidden but keeps its (small) room: hovering moves nothing
+		x.gui_input.connect(func(e: InputEvent) -> void:
+			var mb := e as InputEventMouseButton
+			if mb and mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and Rect2(Vector2.ZERO, x.size).has_point(mb.position):
+				rm.call()
+			if mb and mb.button_index == MOUSE_BUTTON_LEFT:
+				x.accept_event())
+		x.mouse_entered.connect(func() -> void: x.add_theme_color_override(&"font_color", WARN))
+		x.mouse_exited.connect(func() -> void: x.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.6)))
+		_bare(x)
 		h.add_child(x)
-	chip.mouse_entered.connect(func() -> void:
-		chip.add_theme_stylebox_override(&"panel", hover)
+	# Hover = the mouse is over the chip's rect, ✕ included (moving onto the ✕
+	# must not count as leaving the chip).
+	var show := func(on: bool) -> void:
+		chip.add_theme_stylebox_override(&"panel", hover if on else idle)
 		if x:
-			x.modulate.a = 1.0)
-	chip.mouse_exited.connect(func() -> void:
-		chip.add_theme_stylebox_override(&"panel", idle)
-		if x:
-			x.modulate.a = 0.0)
+			x.modulate.a = 1.0 if on else 0.0
+	var leave := func() -> void:
+		if not chip.get_global_rect().has_point(chip.get_global_mouse_position()):
+			show.call(false)
+	chip.mouse_entered.connect(show.bind(true))
+	chip.mouse_exited.connect(leave)
+	if x:
+		x.mouse_entered.connect(show.bind(true))
+		x.mouse_exited.connect(leave)
 	return chip
+
+
+## No theme padding around a label (the editor theme pads every Label).
+static func _bare(l: Label) -> void:
+	l.add_theme_stylebox_override(&"normal", StyleBoxEmpty.new())
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
