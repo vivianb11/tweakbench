@@ -1,61 +1,82 @@
 @tool
 class_name KitTagList
-extends HFlowContainer
-## A row of tags (chips) that wraps, each with a ✕ that shows on hover to remove it.
+extends PanelContainer
+## A dark field (like a text box) listing items as plain inline tags, that wraps.
+## A tag gets a light frame and its ✕ (to remove it) only while hovered; the ✕
+## keeps its room when hidden, so nothing moves and the items stay evenly spaced.
 ##
 ##   var tags := KitTagList.new()
 ##   tags.set_tags([
-##       {"text": "E", "color": Color.WHITE, "tip": "Key", "on_remove": func() -> void: …},
-##       {"text": "Mouse Left", "color": Color(0.5, 0.7, 1), "warn": true},   # red frame
-##       {"text": "A", "icon": some_texture, "prefix": "P"},   # icon (or prefix text) before the text
+##       {"text": "E", "icon": tex, "tip": "Key", "on_remove": func() -> void: …},
+##       {"text": "Mouse Left", "prefix": "M", "warn": true},   # warn = soft red text
 ##   ])
 ##   tags.empty_text = "none – use + Press"
-## Tags without on_remove have no ✕. set_tags() again to refresh.
+## Optional per tag: icon (Texture2D) or prefix (short text) before the name, and
+## icon_color (tint of the icon / prefix). Tags without on_remove have no ✕.
+
+const TEXT := Color(0.88, 0.88, 0.9)
+const WARN := Color(1.0, 0.6, 0.55)
 
 ## Shown (greyed) when there is no tag.
 var empty_text := "none"
 
+var _flow: HFlowContainer
+
 
 func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
-	add_theme_constant_override(&"h_separation", 4)
-	add_theme_constant_override(&"v_separation", 4)
+	mouse_filter = MOUSE_FILTER_PASS
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0.28)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	add_theme_stylebox_override(&"panel", sb)
+	_flow = HFlowContainer.new()
+	_flow.add_theme_constant_override(&"h_separation", 4)
+	_flow.add_theme_constant_override(&"v_separation", 2)
+	_flow.mouse_filter = MOUSE_FILTER_PASS
+	add_child(_flow)
 
 
 func set_tags(tags: Array) -> void:
-	for c in get_children():
-		remove_child(c)
+	for c in _flow.get_children():
+		_flow.remove_child(c)
 		c.queue_free()
 	if tags.is_empty():
 		var l := Label.new()
 		l.text = empty_text
-		l.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.35))
-		l.add_theme_font_size_override(&"font_size", 13)
-		add_child(l)
+		l.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.3))
+		_flow.add_child(l)
 		return
 	for t in tags:
-		add_child(make_tag(t))
+		_flow.add_child(make_tag(t))
 
 
-## One chip (also usable on its own).
+## One tag (also usable on its own).
 static func make_tag(t: Dictionary) -> Control:
-	var col: Color = t.get("color", Color(0.85, 0.85, 0.9))
 	var warn: bool = t.get("warn", false)
+	var tint: Color = t.get("icon_color", Color(1, 1, 1, 0.7))
 	var chip := PanelContainer.new()
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.tooltip_text = t.get("tip", "")
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(col, 0.16)
-	sb.border_color = Color(1, 0.4, 0.35) if warn else Color(col, 0.55)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 0
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	chip.add_theme_stylebox_override(&"panel", sb)
+	var idle := StyleBoxFlat.new()
+	idle.bg_color = Color(0, 0, 0, 0)
+	idle.border_color = Color(0, 0, 0, 0)
+	idle.set_border_width_all(1)
+	idle.set_corner_radius_all(4)
+	idle.content_margin_left = 5
+	idle.content_margin_right = 3
+	idle.content_margin_top = 1
+	idle.content_margin_bottom = 1
+	var hover := idle.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(1, 1, 1, 0.07)
+	hover.border_color = Color(1, 1, 1, 0.22)
+	chip.add_theme_stylebox_override(&"panel", idle)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override(&"separation", 0)
+	h.add_theme_constant_override(&"separation", 4)
 	chip.add_child(h)
 	var icon: Texture2D = t.get("icon")
 	if icon:
@@ -63,50 +84,44 @@ static func make_tag(t: Dictionary) -> Control:
 		ir.texture = icon
 		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ir.custom_minimum_size = Vector2(16, 16)
+		ir.custom_minimum_size = Vector2(14, 14)
+		ir.modulate = tint
 		ir.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.add_child(ir)
-		h.add_theme_constant_override(&"separation", 4)
 	elif t.get("prefix", "") != "":
 		var pl := Label.new()
 		pl.text = t.prefix
 		pl.add_theme_font_size_override(&"font_size", 11)
-		pl.add_theme_color_override(&"font_color", Color(col, 0.8))
+		pl.add_theme_color_override(&"font_color", tint)
 		pl.mouse_filter = Control.MOUSE_FILTER_PASS
 		h.add_child(pl)
-		h.add_theme_constant_override(&"separation", 4)
 	var l := Label.new()
 	l.text = t.get("text", "")
-	l.add_theme_font_size_override(&"font_size", 13)
-	l.add_theme_color_override(&"font_color", Color(1, 0.55, 0.5) if warn else col.lerp(Color.WHITE, 0.35))
+	l.add_theme_color_override(&"font_color", WARN if warn else TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	h.add_child(l)
+	var x: Button = null
 	var rm: Callable = t.get("on_remove", Callable())
 	if rm.is_valid():
-		var x := Button.new()
+		x = Button.new()
 		x.text = "✕"
 		x.flat = true
-		x.add_theme_constant_override(&"h_separation", 0)
-		for st in [&"normal", &"hover", &"pressed", &"focus"]:
-			var e := StyleBoxEmpty.new()
-			e.content_margin_left = 3
-			e.content_margin_right = 5
-			x.add_theme_stylebox_override(st, e)
 		x.focus_mode = Control.FOCUS_NONE
 		x.tooltip_text = "Remove " + l.text
-		x.add_theme_font_size_override(&"font_size", 11)
-		x.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.7))
-		x.add_theme_color_override(&"font_hover_color", Color(1, 0.45, 0.4))
-		x.custom_minimum_size = Vector2(14, 0)
-		x.modulate.a = 0.0  # keeps its room: no jump when it shows
+		x.add_theme_font_size_override(&"font_size", 10)
+		x.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.6))
+		x.add_theme_color_override(&"font_hover_color", WARN)
+		for st in [&"normal", &"hover", &"pressed", &"focus"]:
+			x.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		x.modulate.a = 0.0  # hidden but keeps its room: hovering moves nothing
 		x.pressed.connect(rm)
 		h.add_child(x)
-		chip.mouse_entered.connect(func() -> void:
-			x.modulate.a = 1.0
-			sb.bg_color = Color(col, 0.26))
-		chip.mouse_exited.connect(func() -> void:
-			x.modulate.a = 0.0
-			sb.bg_color = Color(col, 0.16))
-	else:
-		sb.content_margin_right = 8
+	chip.mouse_entered.connect(func() -> void:
+		chip.add_theme_stylebox_override(&"panel", hover)
+		if x:
+			x.modulate.a = 1.0)
+	chip.mouse_exited.connect(func() -> void:
+		chip.add_theme_stylebox_override(&"panel", idle)
+		if x:
+			x.modulate.a = 0.0)
 	return chip

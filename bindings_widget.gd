@@ -294,9 +294,10 @@ func _set_pad_axis(ab: Object, axis: int, sgn: float) -> void:
 
 # ------------------------------------------------------------------ tags
 
-const C_KEY := Color(0.88, 0.88, 0.92)
-const C_MOUSE := Color(0.5, 0.72, 1.0)
-const C_PAD := Color(0.55, 0.9, 0.6)
+## Icon tints: quiet, just enough to tell keys, mouse and controller apart.
+const C_KEY := Color(0.85, 0.85, 0.9, 0.75)
+const C_MOUSE := Color(0.72, 0.82, 1.0, 0.85)
+const C_PAD := Color(0.72, 0.92, 0.76, 0.85)
 
 
 ## The action's inputs as KitTagList tags: kind icon, name, ✕ removes it (undoable).
@@ -337,7 +338,7 @@ func tags_of(ab: Object) -> Array:
 
 
 static func _tag(text: String, col: Color, icon: StringName, prefix: String, tip: String, warn: bool, rm: Callable) -> Dictionary:
-	var t := {"text": text, "color": col, "tip": tip, "warn": warn, "on_remove": rm, "prefix": prefix}
+	var t := {"text": text, "icon_color": col, "tip": tip, "warn": warn, "on_remove": rm, "prefix": prefix}
 	var tex := kind_icon(icon)
 	if tex:
 		t.icon = tex
