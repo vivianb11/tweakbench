@@ -85,21 +85,19 @@ func _build_row(ab: Object) -> void:
 	var p := KitParam.custom(&"_binding", ab, &"keys", name.capitalize())
 	p.tooltip = name
 	var h := form.row(self, p)
-	var e := LineEdit.new()
-	e.text = ", ".join(names(ab))
-	e.size_flags_horizontal = SIZE_EXPAND_FILL
-	e.tooltip_text = "Keys and mouse for '%s', comma separated:\nkeys: W, Up, Space, Shift, F1…\nmouse: Mouse Left / Right / Middle, Mouse 4 / 5, Wheel Up / Down\nmouse movement: Mouse →, Mouse ←, Mouse ↑, Mouse ↓ (or Mouse X+, X-, Y+, Y-)" % name
-	var commit := func(txt: String) -> void:
-		var parsed := KitActionBinding.parse_names(txt.split(",", false))
-		var changed := {}
-		for k in parsed:
-			if k in ab and not KitParamForm.same(ab.get(k), parsed[k]):
-				changed[k] = parsed[k]
-		if not changed.is_empty():
-			form.commit_many(ab, changed, name + " keys / mouse")
-	e.text_submitted.connect(commit)
-	e.focus_exited.connect(func() -> void: commit.call(e.text))
-	h.add_child(e)
+	# Every input of the action as a tag: [icon name ✕] (✕ on hover removes it).
+	var tags := KitTagList.new()
+	tags.empty_text = "unbound – use + Press"
+	tags.tooltip_text = "Inputs of '%s'. Hover a tag and click ✕ to remove it; + Press adds one." % name
+	var shown := [""]
+	var show_tags := func() -> void:
+		var list := tags_of(ab)
+		var sig := str(list.map(func(t: Dictionary) -> String: return "%s|%s" % [t.text, t.get("warn", false)]))
+		if sig != shown[0]:
+			shown[0] = sig
+			tags.set_tags(list)
+	show_tags.call()
+	h.add_child(tags)
 	var listen := Button.new()
 	listen.text = "+ Press"
 	listen.custom_minimum_size.x = 110
@@ -126,11 +124,9 @@ func _build_row(ab: Object) -> void:
 	bad.add_theme_font_size_override(&"font_size", 12)
 	add_child(bad)
 	form.on_refresh(func() -> void:
-		if not is_instance_valid(e):
+		if not is_instance_valid(tags):
 			return
-		if not e.has_focus():
-			e.text = ", ".join(names(ab))
-		pad.text = pad_label(ab)
+		show_tags.call()
 		dz.set_value_no_signal(ab.deadzone)
 		dz.modulate.a = 1.0 if ab.joy_axis >= 0 else 0.0
 		dz.set(&"read_only", ab.joy_axis < 0)
@@ -201,7 +197,7 @@ func toggle_listen(ab: Object, btn: Button, pad_only := false) -> void:
 
 func stop_listen() -> void:
 	if _listen_btn and is_instance_valid(_listen_btn):
-		_listen_btn.text = pad_label(_listen_action) if _listen_btn is MenuButton else _listen_text
+		_listen_btn.text = _listen_text
 		_listen_btn.remove_theme_color_override(&"font_color")
 	_listen_action = null
 	_listen_btn = null
@@ -296,6 +292,72 @@ func _set_pad_axis(ab: Object, axis: int, sgn: float) -> void:
 			String(ab.action) + " pad axis")
 
 
+# ------------------------------------------------------------------ tags
+
+const C_KEY := Color(0.88, 0.88, 0.92)
+const C_MOUSE := Color(0.5, 0.72, 1.0)
+const C_PAD := Color(0.55, 0.9, 0.6)
+
+
+## The action's inputs as KitTagList tags: kind icon, name, ✕ removes it (undoable).
+func tags_of(ab: Object) -> Array:
+	var out := []
+	var label := String(ab.action)
+	for k: String in ab.keys:
+		var bad := OS.find_keycode_from_string(k) == KEY_NONE
+		out.append(_tag(k, C_KEY, &"KeyboardPhysical", "K", "Key" + (" (unknown name!)" if bad else ""), bad,
+				func() -> void:
+					var a: PackedStringArray = ab.keys.duplicate()
+					a.remove_at(a.find(k))
+					form.commit(ab, &"keys", a, "%s: remove %s" % [label, k])))
+	for mb in _arr(ab, &"mouse_buttons"):
+		var n := KitActionBinding.mouse_name(mb)
+		out.append(_tag(n, C_MOUSE, &"Mouse", "M", "Mouse button", false,
+				func() -> void:
+					var a: PackedInt32Array = _arr(ab, &"mouse_buttons").duplicate()
+					a.remove_at(a.find(mb))
+					form.commit(ab, &"mouse_buttons", a, "%s: remove %s" % [label, n])))
+	var ax: Variant = ab.get(&"mouse_axis")
+	if ax != null and int(ax) >= 0:
+		var n := KitActionBinding.motion_name(int(ax), ab.mouse_axis_sign)
+		out.append(_tag(n, C_MOUSE, &"Mouse", "M", "Mouse movement", false,
+				func() -> void: form.commit(ab, &"mouse_axis", -1, "%s: remove %s" % [label, n])))
+	for j in ab.joy_buttons:
+		var n: String = PAD_BTN.get(j, "B%d" % j)
+		out.append(_tag(n, C_PAD, &"JoyButton", "P", "Controller button", false,
+				func() -> void:
+					var a: PackedInt32Array = ab.joy_buttons.duplicate()
+					a.remove_at(a.find(j))
+					form.commit(ab, &"joy_buttons", a, "%s: remove pad %s" % [label, n])))
+	if ab.joy_axis >= 0:
+		var n := axis_name(ab.joy_axis, ab.joy_axis_sign)
+		out.append(_tag(n, C_PAD, &"JoyAxis", "P", "Controller stick / trigger", false,
+				func() -> void: _set_pad_axis(ab, -1, 1.0)))
+	return out
+
+
+static func _tag(text: String, col: Color, icon: StringName, prefix: String, tip: String, warn: bool, rm: Callable) -> Dictionary:
+	var t := {"text": text, "color": col, "tip": tip, "warn": warn, "on_remove": rm, "prefix": prefix}
+	var tex := kind_icon(icon)
+	if tex:
+		t.icon = tex
+	return t
+
+
+## Editor icon of an input kind (null outside the editor: tags show a K / M / P letter).
+static func kind_icon(icon: StringName) -> Texture2D:
+	if not Engine.is_editor_hint():
+		return null
+	var th := EditorInterface.get_editor_theme()
+	if th == null:
+		return null
+	# The Input Map dialog's icons; "KeyboardPhysical" falls back to "Keyboard".
+	for n in [icon, &"Keyboard" if icon == &"KeyboardPhysical" else icon]:
+		if th.has_icon(n, &"EditorIcons"):
+			return th.get_icon(n, &"EditorIcons")
+	return null
+
+
 # ------------------------------------------------------------------ keyboard + mouse names
 
 ## Keys, mouse buttons and mouse movement of a binding (object or {prop: value}) as names.
@@ -345,10 +407,10 @@ static func pad_label(ab: Variant) -> String:
 func _pad_menu(ab: Object) -> MenuButton:
 	var mb := MenuButton.new()
 	mb.flat = false
-	mb.text = pad_label(ab)
+	mb.text = "Pad ▾"
 	if Engine.is_editor_hint():
 		mb.icon = EditorInterface.get_editor_theme().get_icon(&"JoyButton", &"EditorIcons")
-	mb.custom_minimum_size.x = 170
+	mb.custom_minimum_size.x = 84
 	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	mb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mb.clip_text = true
