@@ -260,6 +260,8 @@ func make_spin(p: KitParam) -> Range:
 	s.allow_greater = p.allow_greater
 	s.allow_lesser = p.allow_lesser
 	s.size_flags_horizontal = SIZE_EXPAND_FILL
+	# Right-click / Escape while dragging puts the value back (Blender style).
+	KitDragCancel.attach(s)
 	return s
 
 
@@ -454,13 +456,17 @@ static func _build_section(form: KitParamForm, p: KitParam, slot: VBoxContainer)
 
 static func _build_sub(form: KitParamForm, p: KitParam, slot: VBoxContainer) -> void:
 	var h := HBoxContainer.new()
-	var l := Label.new()
-	l.text = "  " + p.label
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-	l.add_theme_color_override(&"font_color", Color(0.95, 0.85, 0.7))
-	h.add_child(l)
 	if p.target and p.prop != &"":
-		_make_renamable(form, p, h, l)
+		# Editable title: click and type (KitInlineName).
+		var name := KitInlineName.make(form, p.target, p.prop, {"font_size": 14, "color": Color(0.95, 0.85, 0.7)})
+		name.size_flags_horizontal = SIZE_EXPAND_FILL
+		h.add_child(name)
+	else:
+		var l := Label.new()
+		l.text = "  " + p.label
+		l.size_flags_horizontal = SIZE_EXPAND_FILL
+		l.add_theme_color_override(&"font_color", Color(0.95, 0.85, 0.7))
+		h.add_child(l)
 	var rm: Callable = p.data.get("on_remove", Callable())
 	if rm.is_valid():
 		var b := Button.new()
@@ -470,41 +476,6 @@ static func _build_sub(form: KitParamForm, p: KitParam, slot: VBoxContainer) -> 
 		h.add_child(b)
 	slot.add_child(h)
 
-
-
-## Double-click the title to edit it in place: Enter / click away commits (undoable),
-## Escape cancels.
-static func _make_renamable(form: KitParamForm, p: KitParam, h: HBoxContainer, l: Label) -> void:
-	l.mouse_filter = Control.MOUSE_FILTER_STOP
-	l.tooltip_text = "Double-click to rename"
-	l.gui_input.connect(func(e: InputEvent) -> void:
-		var mb := e as InputEventMouseButton
-		if mb == null or not mb.double_click or mb.button_index != MOUSE_BUTTON_LEFT:
-			return
-		var edit := LineEdit.new()
-		edit.text = str(p.target.get(p.prop))
-		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.visible = false
-		h.add_child(edit)
-		h.move_child(edit, l.get_index())
-		edit.grab_focus()
-		edit.select_all()
-		var done := [false]
-		var finish := func(apply: bool) -> void:
-			if done[0]:
-				return
-			done[0] = true
-			var v := edit.text.strip_edges()
-			edit.queue_free()
-			l.visible = true
-			if apply and v != "" and v != str(p.target.get(p.prop)):
-				form.commit(p.target, p.prop, v, "Rename " + v, true)
-		edit.text_submitted.connect(func(_t: String) -> void: finish.call(true))
-		edit.focus_exited.connect(func() -> void: finish.call(true))
-		edit.gui_input.connect(func(ke: InputEvent) -> void:
-			if ke is InputEventKey and ke.pressed and ke.keycode == KEY_ESCAPE:
-				edit.accept_event()
-				finish.call(false)))
 
 static func _build_note(form: KitParamForm, p: KitParam, slot: VBoxContainer) -> void:
 	var l := Label.new()
