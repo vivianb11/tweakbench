@@ -10,6 +10,9 @@ extends Resource
 ##   KitInputBindings.current                  # the last applied set
 ##   KitInputBindings.prompt(&"interact")      # "E / pad X" for UI prompts
 ##   KitInputBindings.current.find(&"jump")    # the KitActionBinding itself
+## Mouse movement isn't an InputMap event in Godot: map a motion event through the
+## bindings with
+##   var v := KitInputBindings.mouse_vector(event, &"look_left", &"look_right", &"look_up", &"look_down")
 ## Rebinding at runtime = edit an action's fields, then apply() again.
 
 ## Set by apply(): the bindings the game runs with.
@@ -29,6 +32,24 @@ func find(action: StringName) -> KitActionBinding:
 static func prompt(action: StringName, with_pad := true) -> String:
 	var b := current.find(action) if current else null
 	return b.prompt(with_pad) if b else ""
+
+
+## How much of a mouse motion goes to `action` (pixels, >= 0).
+func mouse_amount(m: InputEventMouseMotion, action: StringName) -> float:
+	var b := find(action)
+	if b == null or b.mouse_axis < 0 or b.mouse_axis > 1:
+		return 0.0
+	return maxf(m.relative[b.mouse_axis] * signf(b.mouse_axis_sign), 0.0)
+
+
+## Mouse motion mapped through the bindings, like Input.get_vector for the mouse:
+## x = right - left, y = down - up, in pixels. Without bindings applied it is the
+## raw motion.
+static func mouse_vector(m: InputEventMouseMotion, left: StringName, right: StringName, up: StringName, down: StringName) -> Vector2:
+	if current == null:
+		return m.relative
+	return Vector2(current.mouse_amount(m, right) - current.mouse_amount(m, left),
+			current.mouse_amount(m, down) - current.mouse_amount(m, up))
 
 
 func apply() -> void:

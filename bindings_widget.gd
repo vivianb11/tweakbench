@@ -11,16 +11,20 @@ extends VBoxContainer
 ##
 ## Edits a KitInputBindings (or any resource whose `actions` array holds objects
 ## with these properties):
-##   action: StringName · keys: PackedStringArray (OS key names) · joy_buttons:
-##   PackedInt32Array · joy_axis: int (-1 none) · joy_axis_sign: float · deadzone: float
-##   (optional: mouse_buttons: PackedInt32Array)
+##   action: StringName · keys: PackedStringArray (OS key names) · mouse_buttons:
+##   PackedInt32Array · mouse_axis: int (-1 none) · mouse_axis_sign: float ·
+##   joy_buttons: PackedInt32Array · joy_axis: int (-1 none) · joy_axis_sign: float ·
+##   deadzone: float
+## Keyboard and mouse share one text field: "E, Mouse Left, Wheel Up, Mouse →".
 
 ## Pad binding labels.
 const PAD_BTN := {0: "A", 1: "B", 2: "X", 3: "Y", 9: "LB", 10: "RB", 7: "L3", 8: "R3",
 		4: "Back", 6: "Start", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
 const PAD_AX := ["LX", "LY", "RX", "RY", "LT", "RT"]
 const _AXIS_ID0 := 100  # menu ids: buttons use their JoyButton index, axes 100 + 2*axis + (sign < 0)
-const BIND_PROPS := [&"keys", &"joy_buttons", &"joy_axis", &"joy_axis_sign", &"deadzone"]
+const BIND_PROPS := [&"keys", &"mouse_buttons", &"mouse_axis", &"mouse_axis_sign", &"joy_buttons", &"joy_axis", &"joy_axis_sign", &"deadzone"]
+## Mouse travel (px, one direction) that counts as "move the mouse" while listening.
+const MOTION_THRESHOLD := 80.0
 
 ## Bindings as last loaded / saved (their class default is empty, so reset = revert).
 static var _saved := {}  # action object -> {prop: value}
@@ -33,6 +37,7 @@ var _listen_action: Object
 var _listen_btn: Button
 var _listen_pad_only := false
 var _listen_text := ""
+var _motion := Vector2.ZERO
 var _pad_base := {}  # device -> {buttons: [...held], axes: [...rest values]} when listening starts
 
 
@@ -81,26 +86,25 @@ func _build_row(ab: Object) -> void:
 	p.tooltip = name
 	var h := form.row(self, p)
 	var e := LineEdit.new()
-	e.text = ", ".join(ab.keys)
+	e.text = ", ".join(names(ab))
 	e.size_flags_horizontal = SIZE_EXPAND_FILL
-	e.tooltip_text = "Keys for '%s' (e.g. W, Up, Space, Shift, F1)" % name
+	e.tooltip_text = "Keys and mouse for '%s', comma separated:\nkeys: W, Up, Space, Shift, F1…\nmouse: Mouse Left / Right / Middle, Mouse 4 / 5, Wheel Up / Down\nmouse movement: Mouse →, Mouse ←, Mouse ↑, Mouse ↓ (or Mouse X+, X-, Y+, Y-)" % name
 	var commit := func(txt: String) -> void:
-		var keys := PackedStringArray()
-		for k in txt.split(",", false):
-			if k.strip_edges() != "":
-				keys.append(k.strip_edges())
-		form.commit(ab, &"keys", keys, name + " keys")
+		var parsed := KitActionBinding.parse_names(txt.split(",", false))
+		var changed := {}
+		for k in parsed:
+			if k in ab and not KitParamForm.same(ab.get(k), parsed[k]):
+				changed[k] = parsed[k]
+		if not changed.is_empty():
+			form.commit_many(ab, changed, name + " keys / mouse")
 	e.text_submitted.connect(commit)
 	e.focus_exited.connect(func() -> void: commit.call(e.text))
 	h.add_child(e)
 	var listen := Button.new()
 	listen.text = "+ Press"
 	listen.custom_minimum_size.x = 110
-	listen.tooltip_text = "Click, then press a key or a pad button to add it.\nClick again (or right-click) to cancel."
+	listen.tooltip_text = "Click, then press a key, click a mouse button (or wheel), move the mouse,\nor press a pad button / stick to add it.\nEsc or clicking this button again cancels."
 	listen.pressed.connect(func() -> void: toggle_listen(ab, listen))
-	listen.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
-			stop_listen())
 	h.add_child(listen)
 	var pad := _pad_menu(ab)
 	h.add_child(pad)
@@ -115,8 +119,8 @@ func _build_row(ab: Object) -> void:
 	h.add_child(dz)
 	p.label = name + " binding"
 	form.add_reset(h, p, func() -> Dictionary: return _saved.get(ab, {}), "saved", func(d: Dictionary) -> String:
-		var keys: PackedStringArray = d.get(&"keys", PackedStringArray())
-		return "%s · pad %s" % [", ".join(keys) if not keys.is_empty() else "no key", pad_label(d)])
+		var n := names(d)
+		return "%s · pad %s" % [", ".join(n) if not n.is_empty() else "no key", pad_label(d)])
 	var bad := Label.new()
 	bad.add_theme_color_override(&"font_color", Color(1, 0.42, 0.36))
 	bad.add_theme_font_size_override(&"font_size", 12)
@@ -125,7 +129,7 @@ func _build_row(ab: Object) -> void:
 		if not is_instance_valid(e):
 			return
 		if not e.has_focus():
-			e.text = ", ".join(ab.keys)
+			e.text = ", ".join(names(ab))
 		pad.text = pad_label(ab)
 		dz.set_value_no_signal(ab.deadzone)
 		dz.modulate.a = 1.0 if ab.joy_axis >= 0 else 0.0
@@ -143,6 +147,15 @@ func _issues(ab: Object) -> PackedStringArray:
 		for other: Object in bindings.actions:
 			if other and other != ab and other.keys.has(k):
 				issues.append("%s also used by %s" % [k, String(other.action).capitalize()])
+	for mb in _arr(ab, &"mouse_buttons"):
+		for other: Object in bindings.actions:
+			if other and other != ab and _arr(other, &"mouse_buttons").has(mb):
+				issues.append("%s also used by %s" % [KitActionBinding.mouse_name(mb), String(other.action).capitalize()])
+	var ax: Variant = ab.get(&"mouse_axis")
+	if ax != null and int(ax) >= 0:
+		for other: Object in bindings.actions:
+			if other and other != ab and other.get(&"mouse_axis") == ax and signf(other.mouse_axis_sign) == signf(ab.mouse_axis_sign):
+				issues.append("%s also used by %s" % [KitActionBinding.motion_name(ax, ab.mouse_axis_sign), String(other.action).capitalize()])
 	for j in ab.joy_buttons:
 		for other: Object in bindings.actions:
 			if other and other != ab and other.joy_buttons.has(j):
@@ -169,7 +182,8 @@ func toggle_listen(ab: Object, btn: Button, pad_only := false) -> void:
 	_listen_btn = btn
 	_listen_pad_only = pad_only
 	_listen_text = btn.text
-	btn.text = "Press a pad button / stick…" if pad_only else "Press a key / pad…"
+	btn.text = "Press a pad button / stick…" if pad_only else "Press / click / move…"
+	_motion = Vector2.ZERO
 	btn.add_theme_color_override(&"font_color", KitFormStyle.ACCENT)
 	# Ignore whatever is already held / the stick rest positions.
 	_pad_base.clear()
@@ -221,9 +235,32 @@ func _input(event: InputEvent) -> void:
 	if _listen_action == null or not is_visible_in_tree():
 		return
 	var ab := _listen_action
+	if event is InputEventMouseButton and not _listen_pad_only and event.pressed:
+		# A click on the listening button itself cancels; any other click / wheel is captured.
+		if _listen_btn and is_instance_valid(_listen_btn) and _listen_btn.get_global_rect().has_point(_listen_btn.get_global_mouse_position()) \
+				and event.button_index == MOUSE_BUTTON_LEFT:
+			stop_listen()
+		else:
+			var mbs: PackedInt32Array = _arr(ab, &"mouse_buttons").duplicate()
+			if not mbs.has(event.button_index):
+				mbs.append(event.button_index)
+				form.commit(ab, &"mouse_buttons", mbs, String(ab.action) + " mouse button")
+			stop_listen()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseMotion and not _listen_pad_only:
+		_motion += (event as InputEventMouseMotion).relative
+		var big := 0 if absf(_motion.x) >= absf(_motion.y) else 1
+		if absf(_motion[big]) >= MOTION_THRESHOLD:
+			form.commit_many(ab, {&"mouse_axis": big, &"mouse_axis_sign": signf(_motion[big])}, String(ab.action) + " mouse movement")
+			stop_listen()
+		return
 	if event is InputEventKey and _listen_pad_only:
 		if event.pressed and event.keycode == KEY_ESCAPE:
 			stop_listen()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		stop_listen()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var code: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
@@ -259,6 +296,27 @@ func _set_pad_axis(ab: Object, axis: int, sgn: float) -> void:
 			String(ab.action) + " pad axis")
 
 
+# ------------------------------------------------------------------ keyboard + mouse names
+
+## Keys, mouse buttons and mouse movement of a binding (object or {prop: value}) as names.
+static func names(ab: Variant) -> PackedStringArray:
+	var out := PackedStringArray()
+	var k: Variant = ab.get(&"keys")
+	if k != null:
+		out.append_array(k)
+	for mb in _arr(ab, &"mouse_buttons"):
+		out.append(KitActionBinding.mouse_name(mb))
+	var ax: Variant = ab.get(&"mouse_axis")
+	if ax != null and int(ax) >= 0:
+		out.append(KitActionBinding.motion_name(int(ax), float(ab.get(&"mouse_axis_sign"))))
+	return out
+
+
+static func _arr(ab: Variant, prop: StringName) -> PackedInt32Array:
+	var v: Variant = ab.get(prop)
+	return v if v is PackedInt32Array else PackedInt32Array()
+
+
 # ------------------------------------------------------------------ controller drop-down
 
 static func axis_name(axis: int, sgn: float) -> String:
@@ -281,9 +339,6 @@ static func pad_label(ab: Variant) -> String:
 	var axis: Variant = ab.get(&"joy_axis")
 	if axis != null and int(axis) >= 0:
 		parts.append(axis_name(int(axis), float(ab.get(&"joy_axis_sign"))))
-	var mbs: Variant = ab.get(&"mouse_buttons")
-	for mb in (mbs if mbs != null else []):
-		parts.append("Mouse %d" % mb)
 	return ", ".join(parts) if not parts.is_empty() else "—"
 
 
