@@ -8,17 +8,18 @@ Made for Godot 4.6.
 
 ## What's in it
 
-| Class | What it does |
-|---|---|
-| `TwkParamForm`, `TwkParam`, `TwkFormStyle`, `TwkCardStyle` | Editable forms built from a schema, with undo / redo, reset, hints and units. Work in the editor and at runtime. |
-| `TwkPresets`, `TwkPresetBar` | `.tres` presets: pick, save, duplicate, "use in game", unsaved state. |
-| `TwkInputBindings`, `TwkActionBinding`, `TwkBindingsWidget` | Input bindings as data (keys, mouse, pad) and an editor for them. |
-| `TwkGraph` | 2D graphs with grid, zoom, pan and reset. |
-| `TwkViewport3D` | 3D view with look / orbit camera and overlay labels. |
-| `TwkShortcuts`, `TwkShortcutCapture`, `TwkToolbar` | Rebindable shortcuts and top-bar buttons that use them. |
-| `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar, scene tabs, editor bar. |
-| `TwkInlineName`, `TwkDropZone`, `TwkDragCancel`, `TwkTagList` | Rename in place, drag and drop, right-click / Esc cancels a drag, tag rows. |
-| `TwkFullscreen`, `TwkDetach`, `TwkFormat` | Full view (docks hidden), pop-out windows, value formatting. |
+| Folder | Class | What it does |
+|---|---|---|
+| `forms/` | `TwkParamForm`, `TwkParam`, `TwkFormStyle`, `TwkCardStyle`, `TwkFormat` | Editable forms built from a schema, with undo / redo, reset, hints and units. Work in the editor and at runtime. |
+| `widgets/` | `TwkInlineName`, `TwkDropZone`, `TwkDragCancel`, `TwkTagList` | Rename in place, drag and drop, right-click / Esc cancels a drag, tag rows. |
+| `presets/` | `TwkPresets`, `TwkPresetBar` | `.tres` presets: pick, save, duplicate, "use in game", unsaved state. |
+| `input/` | `TwkInputBindings`, `TwkActionBinding`, `TwkBindingsWidget` | Input bindings as data (keys, mouse, pad) and an editor for them. |
+| `input/` | `TwkShortcuts`, `TwkShortcutCapture` | Rebindable editor shortcuts. |
+| `views/` | `TwkGraph` | 2D graphs with grid, zoom, pan and reset. |
+| `views/` | `TwkViewport3D` | 3D view with look / orbit camera and overlay labels. |
+| `screen/` | `TwkToolbar` | Top-bar buttons that use those shortcuts. |
+| `screen/` | `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar, scene tabs, editor bar. |
+| `screen/` | `TwkFullscreen`, `TwkDetach` | Full view (docks hidden), pop-out windows. |
 
 Each script starts with a short usage example in its doc comment.
 

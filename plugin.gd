@@ -4,17 +4,16 @@ extends EditorPlugin
 ## to the editor by itself; plugins that use it make sure it is enabled:
 ##   EditorInterface.set_plugin_enabled("tweakbench", true)
 ##
-## What is in it:
-##   TwkParamForm / TwkParam / TwkFormStyle   forms from a schema (undo, reset, hints)
-##   TwkInlineName                            a name you click and type in place
-##   TwkDropZone (+ handle())                 drag an item onto "Drop here" strips
-##   TwkGraph                                 2D graphs: world mapping, grid, zoom / pan / reset
-##   TwkViewport3D                            3D view: look / orbit camera, overlay labels, reset
-##   TwkPresets / TwkPresetBar                .tres presets: pick, save, duplicate, use in game, unsaved
-##   TwkBindingsWidget                        key / pad bindings editor (form widget)
-##   TwkShortcuts / TwkToolbar                rebindable shortcuts, top-bar buttons using them
-##   TwkDragCancel                            right-click / Esc cancels a value drag
-##   TwkPageList, TwkEditorBar, TwkSceneTabs, TwkFullscreen, TwkDetach, TwkFormat
+## What is in it, by folder:
+##   forms/    TwkParamForm / TwkParam / TwkFormStyle / TwkCardStyle   forms from a schema
+##             (undo, reset, hints), TwkFormat value formatting
+##   widgets/  TwkInlineName (rename in place), TwkTagList, TwkDropZone (+ handle()),
+##             TwkDragCancel (right-click / Esc cancels a value drag)
+##   presets/  TwkPresets / TwkPresetBar   .tres presets: pick, save, duplicate, use in game
+##   input/    TwkInputBindings / TwkActionBinding / TwkBindingsWidget   bindings data + editor,
+##             TwkShortcuts / TwkShortcutCapture   rebindable editor shortcuts
+##   views/    TwkGraph (2D, zoom / pan / reset), TwkViewport3D (look / orbit camera)
+##   screen/   TwkPageList, TwkSceneTabs, TwkEditorBar, TwkToolbar, TwkFullscreen, TwkDetach
 
 const ID := "tweakbench"
 
