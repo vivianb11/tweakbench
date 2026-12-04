@@ -1,13 +1,13 @@
 @tool
-class_name KitDragCancel
+class_name TweakDragCancel
 extends RefCounted
 ## Blender-style cancel: while dragging a value with the left button, a right-click
 ## (or Escape) puts it back where it was and ends the drag.
 ##
-##   KitDragCancel.attach(slider)            # any Range: HSlider, SpinBox, EditorSpinSlider
-##   KitDragCancel.attach(ctrl, get_value, set_value)   # custom drags (Callables)
+##   TweakDragCancel.attach(slider)            # any Range: HSlider, SpinBox, EditorSpinSlider
+##   TweakDragCancel.attach(ctrl, get_value, set_value)   # custom drags (Callables)
 ##
-## KitParamForm does it for every number field. The restored value goes through the
+## TweakParamForm does it for every number field. The restored value goes through the
 ## control's normal value_changed, so form / undo see a drag that ended where it began.
 
 ## Watches `c`: Range controls need no Callables.

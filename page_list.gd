@@ -1,8 +1,8 @@
 @tool
-class_name KitPageList
+class_name TweakPageList
 extends VBoxContainer
 ## Sidebar list of pages grouped under accent headings (the card look).
-##   var list := KitPageList.new()
+##   var list := TweakPageList.new()
 ##   list.add_group("Bodies")
 ##   list.add_page(&"star", "Red dwarf", "tooltip")
 ##   list.page_selected.connect(show_page)
@@ -21,7 +21,7 @@ func add_group(title: String) -> void:
 	var h := Label.new()
 	h.text = title.to_upper()
 	h.add_theme_font_size_override(&"font_size", 12)
-	h.add_theme_color_override(&"font_color", KitFormStyle.ACCENT)
+	h.add_theme_color_override(&"font_color", TweakFormStyle.ACCENT)
 	add_child(h)
 
 

@@ -1,25 +1,26 @@
 @tool
-class_name KitShortcuts
+class_name TweakShortcuts
 extends Node
 ## Keyboard shortcuts of a screen or window, rebindable by the user.
 ## Add it as a child of the screen; a shortcut only fires while that screen is
 ## visible, never while typing in a text field, and before the GUI (so a focused
 ## button is not pressed instead).
 ##
-##   var keys := KitShortcuts.new()
+##   var keys := TweakShortcuts.new()
 ##   add_child(keys)
 ##   keys.add(&"play", "Space", ctx.toggle_play, "Play / pause")
 ##   keys.add(&"save", "Ctrl+S", save, "Save")
 ##   keys.text(&"play")   # "Space" (current key, for tooltips)
 ##
 ## Key text: "Space", "Ctrl+Shift+S", "F5", "Home"… (OS.get_keycode_string names).
-## A user choice (KitShortcuts.set_key / KitToolbar's right-click menu) is kept per
-## project in the editor settings and shared by every KitShortcuts with that id.
+## A user choice (TweakShortcuts.set_key / TweakToolbar's right-click menu) is kept per
+## project in the editor settings and shared by every TweakShortcuts with that id.
 
 ## A shortcut's key changed (any id, any instance).
 signal keys_changed
 
-const META_SECTION := "screen_kit_shortcuts"
+const META_SECTION := "tweakbench_shortcuts"
+const OLD_META_SECTION := "screen_kit_shortcuts"
 
 ## id -> key text chosen by the user ("" = no key), shared by all instances.
 static var _custom := {}
@@ -145,7 +146,7 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or _defs.is_empty():
 		return
-	if KitShortcutCapture.active:
+	if TweakShortcutCapture.active:
 		return
 	var parent := get_parent()
 	if parent is CanvasItem and not (parent as CanvasItem).is_visible_in_tree():
@@ -172,6 +173,8 @@ static func _load() -> void:
 	var es := EditorInterface.get_editor_settings()
 	if es:
 		var d: Variant = es.get_project_metadata(META_SECTION, "keys", {})
+		if d is Dictionary and d.is_empty():  # saved before the Screen Kit → Tweakbench rename
+			d = es.get_project_metadata(OLD_META_SECTION, "keys", {})
 		if d is Dictionary:
 			for k in d:
 				_custom[StringName(k)] = str(d[k])
@@ -186,9 +189,10 @@ static func _save() -> void:
 		for k in _custom:
 			d[String(k)] = _custom[k]
 		es.set_project_metadata(META_SECTION, "keys", d)
+		es.set_project_metadata(OLD_META_SECTION, "keys", {})  # old copy must not come back
 
 
 static func _notify() -> void:
 	for inst in _instances:
 		if is_instance_valid(inst):
-			(inst as KitShortcuts).keys_changed.emit()
+			(inst as TweakShortcuts).keys_changed.emit()

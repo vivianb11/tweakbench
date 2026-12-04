@@ -1,7 +1,7 @@
 @tool
-class_name KitActionBinding
+class_name TweakActionBinding
 extends Resource
-## One input action and what triggers it (part of a KitInputBindings).
+## One input action and what triggers it (part of a TweakInputBindings).
 ## Keys use PHYSICAL positions (WASD stays under the same fingers on AZERTY:
 ## it becomes ZQSD automatically).
 
@@ -12,7 +12,7 @@ extends Resource
 @export var mouse_buttons: PackedInt32Array = []
 ## Mouse movement: 0 = horizontal, 1 = vertical, -1 = none. With mouse_axis_sign
 ## (+1 right / down, -1 left / up). Not an InputMap event (Godot has none for
-## motion): read it with KitInputBindings.mouse_vector().
+## motion): read it with TweakInputBindings.mouse_vector().
 @export var mouse_axis := -1
 @export var mouse_axis_sign := 1.0
 ## JoyButton indices (0 A, 1 B, 2 X, 3 Y, 4 Back, 6 Start, 7 L3, 8 R3, 9 LB, 10 RB).
@@ -89,7 +89,7 @@ func prompt(with_pad := true) -> String:
 	elif not mouse_buttons.is_empty():
 		parts.append(mouse_name(mouse_buttons[0]))
 	if with_pad:
-		var pad := KitBindingsWidget.pad_label(self)
+		var pad := TweakBindingsWidget.pad_label(self)
 		if pad != "—":
 			parts.append("pad " + pad)
 	return " / ".join(parts) if not parts.is_empty() else "unbound"

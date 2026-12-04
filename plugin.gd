@@ -1,23 +1,23 @@
 @tool
 extends EditorPlugin
-## Screen Kit: a library of classes (Kit*) for other editor plugins. Nothing to add
+## Tweakbench: a library of classes (Tweak*) for other editor plugins. Nothing to add
 ## to the editor by itself; plugins that use it make sure it is enabled:
-##   EditorInterface.set_plugin_enabled("screen_kit", true)
+##   EditorInterface.set_plugin_enabled("tweakbench", true)
 ##
 ## What is in it:
-##   KitParamForm / KitParam / KitFormStyle   forms from a schema (undo, reset, hints)
-##   KitInlineName                            a name you click and type in place
-##   KitDropZone (+ handle())                 drag an item onto "Drop here" strips
-##   KitGraph                                 2D graphs: world mapping, grid, zoom / pan / reset
-##   KitViewport3D                            3D view: look / orbit camera, overlay labels, reset
-##   KitPresets / KitPresetBar                .tres presets: pick, save, duplicate, use in game, unsaved
-##   KitBindingsWidget                        key / pad bindings editor (form widget)
-##   KitShortcuts / KitToolbar                rebindable shortcuts, top-bar buttons using them
-##   KitDragCancel                            right-click / Esc cancels a value drag
-##   KitPageList, KitEditorBar, KitSceneTabs, KitFullscreen, KitDetach, KitFormat
+##   TweakParamForm / TweakParam / TweakFormStyle   forms from a schema (undo, reset, hints)
+##   TweakInlineName                                a name you click and type in place
+##   TweakDropZone (+ handle())                     drag an item onto "Drop here" strips
+##   TweakGraph                                     2D graphs: world mapping, grid, zoom / pan / reset
+##   TweakViewport3D                                3D view: look / orbit camera, overlay labels, reset
+##   TweakPresets / TweakPresetBar                  .tres presets: pick, save, duplicate, use in game, unsaved
+##   TweakBindingsWidget                            key / pad bindings editor (form widget)
+##   TweakShortcuts / TweakToolbar                  rebindable shortcuts, top-bar buttons using them
+##   TweakDragCancel                                right-click / Esc cancels a value drag
+##   TweakPageList, TweakEditorBar, TweakSceneTabs, TweakFullscreen, TweakDetach, TweakFormat
 
-const ID := "screen_kit"
+const ID := "tweakbench"
 
 
 func _get_plugin_name() -> String:
-	return "Screen Kit"
+	return "Tweakbench"

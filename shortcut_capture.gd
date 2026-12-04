@@ -1,8 +1,8 @@
 @tool
-class_name KitShortcutCapture
+class_name TweakShortcutCapture
 extends PopupPanel
-## "Press the new key" popup used to rebind a KitShortcuts id:
-##   KitShortcutCapture.ask(anchor_control, &"save", "Save")
+## "Press the new key" popup used to rebind a TweakShortcuts id:
+##   TweakShortcutCapture.ask(anchor_control, &"save", "Save")
 ## Esc cancels, Backspace / Delete = no key. While it is open no shortcut fires.
 
 static var active := false
@@ -11,8 +11,8 @@ var id: StringName
 var _label: Label
 
 
-static func ask(anchor: Control, shortcut_id: StringName, what: String) -> KitShortcutCapture:
-	var p := KitShortcutCapture.new()
+static func ask(anchor: Control, shortcut_id: StringName, what: String) -> TweakShortcutCapture:
+	var p := TweakShortcutCapture.new()
 	p.id = shortcut_id
 	p._label.text = "Press the new key for \"%s\"\nEsc: cancel · Backspace: no key" % what
 	anchor.add_child(p)
@@ -40,8 +40,8 @@ func _input(event: InputEvent) -> void:
 	if k.keycode == KEY_ESCAPE:
 		hide()
 	elif k.keycode in [KEY_BACKSPACE, KEY_DELETE] and k.get_modifiers_mask() == 0:
-		KitShortcuts.set_key(id, "")
+		TweakShortcuts.set_key(id, "")
 		hide()
 	else:
-		KitShortcuts.set_key(id, KitShortcuts.event_text(k))
+		TweakShortcuts.set_key(id, TweakShortcuts.event_text(k))
 		hide()

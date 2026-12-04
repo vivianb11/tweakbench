@@ -1,10 +1,10 @@
 @tool
-class_name KitGraph
+class_name TweakGraph
 extends Control
 ## Base of a drawn graph / schema: draw in _draw() with the helpers, get navigation
 ## for free.
 ##
-##   class SpeedGraph extends KitGraph:
+##   class SpeedGraph extends TweakGraph:
 ##       func _ready() -> void: navigable = true
 ##       func _draw() -> void:
 ##           fit(area(), Rect2(0, 0, 10, 8))          # world rect shown in the plot area
@@ -210,14 +210,14 @@ func grid(step_x: float, step_y: float, label_x := "", label_y := "") -> void:
 		var a := map(Vector2(x, world.position.y))
 		draw_line(a, Vector2(a.x, rect.position.y), C_GRID)
 		if label_x != "":
-			draw_string(f, a + Vector2(-8, 13), KitFormat.n(x) + label_x, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_TEXT * Color(1, 1, 1, 0.7))
+			draw_string(f, a + Vector2(-8, 13), TweakFormat.n(x) + label_x, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, C_TEXT * Color(1, 1, 1, 0.7))
 		x += step_x
 	var y := ceilf(world.position.y / step_y) * step_y
 	while y <= world.end.y:
 		var b := map(Vector2(world.position.x, y))
 		draw_line(b, Vector2(rect.end.x, b.y), C_GRID)
 		if label_y != "":
-			draw_string(f, b + Vector2(-34, 4), KitFormat.n(y) + label_y, HORIZONTAL_ALIGNMENT_RIGHT, 30, 10, C_TEXT * Color(1, 1, 1, 0.7))
+			draw_string(f, b + Vector2(-34, 4), TweakFormat.n(y) + label_y, HORIZONTAL_ALIGNMENT_RIGHT, 30, 10, C_TEXT * Color(1, 1, 1, 0.7))
 		y += step_y
 
 
@@ -258,7 +258,7 @@ func _draw_chip() -> void:
 		_chip = Rect2()
 		return
 	var f := font()
-	var label := "⟲ Reset view  ×%s" % KitFormat.n(snappedf(zoom, 0.1))
+	var label := "⟲ Reset view  ×%s" % TweakFormat.n(snappedf(zoom, 0.1))
 	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
 	_chip = Rect2(size.x - w - 6.0, 6.0, w, 18.0)
 	var sb := StyleBoxFlat.new()

@@ -1,15 +1,15 @@
 @tool
-class_name KitBindingsWidget
+class_name TweakBindingsWidget
 extends VBoxContainer
-## KitParamForm widget kind &"bindings": edits a set of input bindings, one row per
+## TweakParamForm widget kind &"bindings": edits a set of input bindings, one row per
 ## action (keys text, "+ Press" key / pad capture, controller drop-down, stick
 ## deadzone, reset to the saved binding) with conflict warnings. Edits go through
 ## the form (undo / redo).
-##   KitBindingsWidget.register()
-##   KitParam.custom(&"bindings", input_bindings, &"actions", "Actions")
-##   KitBindingsWidget.snapshot(input_bindings)     # after loading / saving it (reset target)
+##   TweakBindingsWidget.register()
+##   TweakParam.custom(&"bindings", input_bindings, &"actions", "Actions")
+##   TweakBindingsWidget.snapshot(input_bindings)     # after loading / saving it (reset target)
 ##
-## Edits a KitInputBindings (or any resource whose `actions` array holds objects
+## Edits a TweakInputBindings (or any resource whose `actions` array holds objects
 ## with these properties):
 ##   action: StringName · keys: PackedStringArray (OS key names) · mouse_buttons:
 ##   PackedInt32Array · mouse_axis: int (-1 none) · mouse_axis_sign: float ·
@@ -30,7 +30,7 @@ const MOTION_THRESHOLD := 80.0
 static var _saved := {}  # action object -> {prop: value}
 static var _saved_of: Object
 
-var form: KitParamForm
+var form: TweakParamForm
 var bindings: Object
 
 var _listen_action: Object
@@ -42,8 +42,8 @@ var _pad_base := {}  # device -> {buttons: [...held], axes: [...rest values]} wh
 
 
 static func register() -> void:
-	KitParamForm.register_widget(&"bindings", func(f: KitParamForm, p: KitParam, slot: VBoxContainer) -> void:
-		var w := KitBindingsWidget.new()
+	TweakParamForm.register_widget(&"bindings", func(f: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+		var w := TweakBindingsWidget.new()
 		w.form = f
 		w.bindings = p.target
 		slot.add_child(w)
@@ -82,11 +82,11 @@ func build() -> void:
 
 func _build_row(ab: Object) -> void:
 	var name := String(ab.action)
-	var p := KitParam.custom(&"_binding", ab, &"keys", name.capitalize())
+	var p := TweakParam.custom(&"_binding", ab, &"keys", name.capitalize())
 	p.tooltip = name
 	var h := form.row(self, p)
 	# Every input of the action as a tag: [icon name ✕] (✕ on hover removes it).
-	var tags := KitTagList.new()
+	var tags := TweakTagList.new()
 	tags.empty_text = "unbound – use + Press"
 	tags.tooltip_text = "Inputs of '%s'. Hover a tag and click ✕ to remove it; + Press adds one." % name
 	var shown := [""]
@@ -107,7 +107,7 @@ func _build_row(ab: Object) -> void:
 	var pad := _pad_menu(ab)
 	h.add_child(pad)
 	# Stick deadzone inline (axis bindings only) so each action stays one row.
-	var dz := form.make_spin(KitParam.num(ab, &"deadzone", "dz").limits(0.0, 0.95, 0.01).strict())
+	var dz := form.make_spin(TweakParam.num(ab, &"deadzone", "dz").limits(0.0, 0.95, 0.01).strict())
 	dz.set(&"label", "dz")
 	dz.custom_minimum_size.x = 110
 	dz.size_flags_horizontal = SIZE_FILL
@@ -146,12 +146,12 @@ func _issues(ab: Object) -> PackedStringArray:
 	for mb in _arr(ab, &"mouse_buttons"):
 		for other: Object in bindings.actions:
 			if other and other != ab and _arr(other, &"mouse_buttons").has(mb):
-				issues.append("%s also used by %s" % [KitActionBinding.mouse_name(mb), String(other.action).capitalize()])
+				issues.append("%s also used by %s" % [TweakActionBinding.mouse_name(mb), String(other.action).capitalize()])
 	var ax: Variant = ab.get(&"mouse_axis")
 	if ax != null and int(ax) >= 0:
 		for other: Object in bindings.actions:
 			if other and other != ab and other.get(&"mouse_axis") == ax and signf(other.mouse_axis_sign) == signf(ab.mouse_axis_sign):
-				issues.append("%s also used by %s" % [KitActionBinding.motion_name(ax, ab.mouse_axis_sign), String(other.action).capitalize()])
+				issues.append("%s also used by %s" % [TweakActionBinding.motion_name(ax, ab.mouse_axis_sign), String(other.action).capitalize()])
 	for j in ab.joy_buttons:
 		for other: Object in bindings.actions:
 			if other and other != ab and other.joy_buttons.has(j):
@@ -180,7 +180,7 @@ func toggle_listen(ab: Object, btn: Button, pad_only := false) -> void:
 	_listen_text = btn.text
 	btn.text = "Press a pad button / stick…" if pad_only else "Press / click / move…"
 	_motion = Vector2.ZERO
-	btn.add_theme_color_override(&"font_color", KitFormStyle.ACCENT)
+	btn.add_theme_color_override(&"font_color", TweakFormStyle.ACCENT)
 	# Ignore whatever is already held / the stick rest positions.
 	_pad_base.clear()
 	for dev in Input.get_connected_joypads():
@@ -300,7 +300,7 @@ const C_MOUSE := Color(0.72, 0.82, 1.0, 0.85)
 const C_PAD := Color(0.72, 0.92, 0.76, 0.85)
 
 
-## The action's inputs as KitTagList tags: kind icon, name, ✕ removes it (undoable).
+## The action's inputs as TweakTagList tags: kind icon, name, ✕ removes it (undoable).
 func tags_of(ab: Object) -> Array:
 	var out := []
 	var label := String(ab.action)
@@ -312,7 +312,7 @@ func tags_of(ab: Object) -> Array:
 					a.remove_at(a.find(k))
 					form.commit(ab, &"keys", a, "%s: remove %s" % [label, k])))
 	for mb in _arr(ab, &"mouse_buttons"):
-		var n := KitActionBinding.mouse_name(mb)
+		var n := TweakActionBinding.mouse_name(mb)
 		out.append(_tag(n, C_MOUSE, &"Mouse", "M", "Mouse button", false,
 				func() -> void:
 					var a: PackedInt32Array = _arr(ab, &"mouse_buttons").duplicate()
@@ -320,7 +320,7 @@ func tags_of(ab: Object) -> Array:
 					form.commit(ab, &"mouse_buttons", a, "%s: remove %s" % [label, n])))
 	var ax: Variant = ab.get(&"mouse_axis")
 	if ax != null and int(ax) >= 0:
-		var n := KitActionBinding.motion_name(int(ax), ab.mouse_axis_sign)
+		var n := TweakActionBinding.motion_name(int(ax), ab.mouse_axis_sign)
 		out.append(_tag(n, C_MOUSE, &"Mouse", "M", "Mouse movement", false,
 				func() -> void: form.commit(ab, &"mouse_axis", -1, "%s: remove %s" % [label, n])))
 	for j in ab.joy_buttons:
@@ -368,10 +368,10 @@ static func names(ab: Variant) -> PackedStringArray:
 	if k != null:
 		out.append_array(k)
 	for mb in _arr(ab, &"mouse_buttons"):
-		out.append(KitActionBinding.mouse_name(mb))
+		out.append(TweakActionBinding.mouse_name(mb))
 	var ax: Variant = ab.get(&"mouse_axis")
 	if ax != null and int(ax) >= 0:
-		out.append(KitActionBinding.motion_name(int(ax), float(ab.get(&"mouse_axis_sign"))))
+		out.append(TweakActionBinding.motion_name(int(ax), float(ab.get(&"mouse_axis_sign"))))
 	return out
 
 

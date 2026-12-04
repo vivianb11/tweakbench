@@ -1,27 +1,27 @@
 @tool
-class_name KitInputBindings
+class_name TweakInputBindings
 extends Resource
 ## A game's input actions as a data file (.tres): edit it in a tool screen with
-## KitBindingsWidget, then at boot:
+## TweakBindingsWidget, then at boot:
 ##   bindings.apply()                          # fills Godot's InputMap
 ## and read input the normal Godot way anywhere in the game:
 ##   Input.is_action_just_pressed(&"jump")
 ## Helpers for the rest:
-##   KitInputBindings.current                  # the last applied set
-##   KitInputBindings.prompt(&"interact")      # "E / pad X" for UI prompts
-##   KitInputBindings.current.find(&"jump")    # the KitActionBinding itself
+##   TweakInputBindings.current                  # the last applied set
+##   TweakInputBindings.prompt(&"interact")      # "E / pad X" for UI prompts
+##   TweakInputBindings.current.find(&"jump")    # the TweakActionBinding itself
 ## Mouse movement isn't an InputMap event in Godot: map a motion event through the
 ## bindings with
-##   var v := KitInputBindings.mouse_vector(event, &"look_left", &"look_right", &"look_up", &"look_down")
+##   var v := TweakInputBindings.mouse_vector(event, &"look_left", &"look_right", &"look_up", &"look_down")
 ## Rebinding at runtime = edit an action's fields, then apply() again.
 
 ## Set by apply(): the bindings the game runs with.
-static var current: KitInputBindings
+static var current: TweakInputBindings
 
-@export var actions: Array[KitActionBinding] = []
+@export var actions: Array[TweakActionBinding] = []
 
 
-func find(action: StringName) -> KitActionBinding:
+func find(action: StringName) -> TweakActionBinding:
 	for b in actions:
 		if b and b.action == action:
 			return b
@@ -65,7 +65,7 @@ func apply() -> void:
 		for key_name in b.keys:
 			var code := OS.find_keycode_from_string(key_name)
 			if code == KEY_NONE:
-				push_warning("KitInputBindings: unknown key '%s' for %s" % [key_name, b.action])
+				push_warning("TweakInputBindings: unknown key '%s' for %s" % [key_name, b.action])
 				continue
 			var ev := InputEventKey.new()
 			ev.physical_keycode = code

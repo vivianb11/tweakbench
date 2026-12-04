@@ -1,11 +1,11 @@
 @tool
-class_name KitToolbar
+class_name TweakToolbar
 extends HBoxContainer
 ## A screen's buttons, each with an optional keyboard shortcut the user can change:
 ## right-click a button → Change shortcut… / Remove shortcut / Reset.
 ## Put it in the editor's top bar with place() (falls back to `fallback_parent`).
 ##
-##   var bar := KitToolbar.new()
+##   var bar := TweakToolbar.new()
 ##   bar.add(&"cycles_reload", "", reload, "Reload from disk", "", &"Reload")
 ##   bar.add(&"cycles_save", "Save", save, "Save the design", "Ctrl+S", &"Save")
 ##   bar.add_toggle(&"cycles_views", "Views", func(on): …, "Pop the views out", "", &"MakeFloating")
@@ -14,13 +14,13 @@ extends HBoxContainer
 ##
 ## Ids are global (the user's keys are saved per id): prefix them with the screen.
 
-var shortcuts: KitShortcuts
+var shortcuts: TweakShortcuts
 var _buttons := {}  # id -> Button
 var _tips := {}  # id -> tooltip text (without the key)
 
 
 func _init() -> void:
-	shortcuts = KitShortcuts.new()
+	shortcuts = TweakShortcuts.new()
 	add_child(shortcuts)
 	shortcuts.keys_changed.connect(_update_tips)
 
@@ -55,7 +55,7 @@ func button(id: StringName) -> Button:
 
 ## In the editor's top bar while `screen` is shown; else added to `fallback_parent`.
 func place(screen: Control, fallback_parent: Control = null) -> bool:
-	if KitEditorBar.place(self, screen):
+	if TweakEditorBar.place(self, screen):
 		return true
 	if fallback_parent:
 		fallback_parent.add_child(self)
@@ -65,7 +65,7 @@ func place(screen: Control, fallback_parent: Control = null) -> bool:
 func _setup(id: StringName, b: Button, tip: String, keys: String, icon: StringName, run: Callable) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	if icon != &"":
-		KitEditorBar.set_icon(b, icon)
+		TweakEditorBar.set_icon(b, icon)
 	if b.text == "" and b.icon == null:
 		b.text = String(id).get_slice("_", String(id).get_slice_count("_") - 1).capitalize()
 	_buttons[id] = b
@@ -108,11 +108,11 @@ func _menu(id: StringName, b: Button) -> void:
 	pm.set_item_disabled(pm.get_item_index(3), not shortcuts.is_custom(id))
 	pm.id_pressed.connect(func(choice: int) -> void:
 		if choice == 1:
-			KitShortcutCapture.ask(b, id, shortcuts.label(id))
+			TweakShortcutCapture.ask(b, id, shortcuts.label(id))
 		elif choice == 2:
-			KitShortcuts.set_key(id, "")
+			TweakShortcuts.set_key(id, "")
 		elif choice == 3:
-			KitShortcuts.reset_key(id))
+			TweakShortcuts.reset_key(id))
 	pm.popup_hide.connect(pm.queue_free)
 	b.add_child(pm)
 	pm.popup(Rect2i(Vector2i(b.get_screen_position() + Vector2(0, b.size.y)), Vector2i.ZERO))

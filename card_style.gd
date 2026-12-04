@@ -1,6 +1,6 @@
 @tool
-class_name KitCardStyle
-extends KitFormStyle
+class_name TweakCardStyle
+extends TweakFormStyle
 ## Each section is a framed card (accent bar on the left, upper-case title and a
 ## short subtitle); the section's parameters go inside it. The kit's card look.
 
@@ -10,7 +10,7 @@ var title_color := Color(1.0, 0.75, 0.55)
 var subtitle_color := Color(0.55, 0.57, 0.62)
 
 
-func build_section(_form: KitParamForm, p: KitParam, slot: VBoxContainer) -> Container:
+func build_section(_form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> Container:
 	var card := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = card_color

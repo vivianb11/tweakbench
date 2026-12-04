@@ -1,10 +1,10 @@
 @tool
-class_name KitViewport3D
+class_name TweakViewport3D
 extends Control
 ## A 3D view in one line, with camera controls, a 2D overlay and a button row.
 ##
-##   var v := KitViewport3D.new()
-##   v.mode = KitViewport3D.Mode.ORBIT          # or LOOK (first person, turn on the spot)
+##   var v := TweakViewport3D.new()
+##   v.mode = TweakViewport3D.Mode.ORBIT          # or LOOK (first person, turn on the spot)
 ##   add_child(v)
 ##   v.add(my_mesh_instance)                     # anything Node3D, in its own world
 ##   v.add_box(Vector3(1, 2, 1), Vector3(0, 1, 0), mat)

@@ -1,22 +1,22 @@
 @tool
-class_name KitInlineName
+class_name TweakInlineName
 extends RefCounted
 ## A name you edit in place: looks like a title, shows a frame on hover / focus,
 ## click and type. Enter or clicking away renames (through the form: undoable),
 ## Escape or an empty name restores it.
 ##
-##   row.add_child(KitInlineName.make(form, cycle, &"display_name"))
-##   row.add_child(KitInlineName.make(form, item, &"name", {"font_size": 13, "tip": "…"}))
+##   row.add_child(TweakInlineName.make(form, cycle, &"display_name"))
+##   row.add_child(TweakInlineName.make(form, item, &"name", {"font_size": 13, "tip": "…"}))
 ##
 ## Options: font_size (15), color, tip, min_width (60), rebuild (true: the form is
 ## rebuilt after a rename, so other labels using the name follow), what (undo label
 ## word, default "Rename").
-## The LineEdit carries the meta "kit_name_target" = target (handy in tests).
+## The LineEdit carries the meta "tweak_name_target" = target (handy in tests).
 
-const META := &"kit_name_target"
+const META := &"tweak_name_target"
 
 
-static func make(form: KitParamForm, target: Object, prop: StringName, opts := {}) -> Control:
+static func make(form: TweakParamForm, target: Object, prop: StringName, opts := {}) -> Control:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 2)
 	var e := LineEdit.new()
