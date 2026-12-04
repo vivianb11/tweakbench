@@ -1,11 +1,11 @@
 @tool
-class_name TweakTagList
+class_name TwkTagList
 extends PanelContainer
 ## A dark field (like a text box) listing items as plain inline tags, that wraps.
 ## A tag gets a light frame and its ✕ (to remove it) only while hovered; the ✕
 ## keeps its room when hidden, so nothing moves and the items stay evenly spaced.
 ##
-##   var tags := TweakTagList.new()
+##   var tags := TwkTagList.new()
 ##   tags.set_tags([
 ##       {"text": "E", "icon": tex, "tip": "Key", "on_remove": func() -> void: …},
 ##       {"text": "Mouse Left", "prefix": "M", "warn": true},   # warn = soft red text

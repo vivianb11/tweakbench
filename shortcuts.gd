@@ -1,20 +1,20 @@
 @tool
-class_name TweakShortcuts
+class_name TwkShortcuts
 extends Node
 ## Keyboard shortcuts of a screen or window, rebindable by the user.
 ## Add it as a child of the screen; a shortcut only fires while that screen is
 ## visible, never while typing in a text field, and before the GUI (so a focused
 ## button is not pressed instead).
 ##
-##   var keys := TweakShortcuts.new()
+##   var keys := TwkShortcuts.new()
 ##   add_child(keys)
 ##   keys.add(&"play", "Space", ctx.toggle_play, "Play / pause")
 ##   keys.add(&"save", "Ctrl+S", save, "Save")
 ##   keys.text(&"play")   # "Space" (current key, for tooltips)
 ##
 ## Key text: "Space", "Ctrl+Shift+S", "F5", "Home"… (OS.get_keycode_string names).
-## A user choice (TweakShortcuts.set_key / TweakToolbar's right-click menu) is kept per
-## project in the editor settings and shared by every TweakShortcuts with that id.
+## A user choice (TwkShortcuts.set_key / TwkToolbar's right-click menu) is kept per
+## project in the editor settings and shared by every TwkShortcuts with that id.
 
 ## A shortcut's key changed (any id, any instance).
 signal keys_changed
@@ -146,7 +146,7 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or _defs.is_empty():
 		return
-	if TweakShortcutCapture.active:
+	if TwkShortcutCapture.active:
 		return
 	var parent := get_parent()
 	if parent is CanvasItem and not (parent as CanvasItem).is_visible_in_tree():
@@ -195,4 +195,4 @@ static func _save() -> void:
 static func _notify() -> void:
 	for inst in _instances:
 		if is_instance_valid(inst):
-			(inst as TweakShortcuts).keys_changed.emit()
+			(inst as TwkShortcuts).keys_changed.emit()

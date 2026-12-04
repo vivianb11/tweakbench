@@ -1,13 +1,13 @@
 @tool
-class_name TweakPresetBar
+class_name TwkPresetBar
 extends VBoxContainer
-## The preset row of a TweakPresets key, in one line:
-##   header.add_child(TweakPresetBar.new(presets, "heat"))
+## The preset row of a TwkPresets key, in one line:
+##   header.add_child(TwkPresetBar.new(presets, "heat"))
 ## [preset ▾ (in game)] [Save] [Duplicate] [Use in game]  then "● unsaved" / "✓ saved".
 ## Save is greyed when there is nothing to save, Use in game when it already is.
 ## Picking / duplicating fires presets.opened(key): rebuild your form on it.
 
-var presets: TweakPresets
+var presets: TwkPresets
 var key: String
 ## Extra line for the picker's tooltip (e.g. "Also edited by: Jump, Crouch").
 var extra_tip := ""
@@ -22,7 +22,7 @@ var _flash := ""
 var _flash_left := 0.0
 
 
-func _init(p: TweakPresets = null, k := "", tip := "") -> void:
+func _init(p: TwkPresets = null, k := "", tip := "") -> void:
 	presets = p
 	key = k
 	extra_tip = tip

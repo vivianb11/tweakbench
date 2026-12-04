@@ -1,12 +1,12 @@
 @tool
-class_name TweakSceneTabs
+class_name TwkSceneTabs
 extends RefCounted
 ## While a main screen is shown, hides the editor's scene tabs (and their "+") and
 ## shows the screen's own tabs in their place:
-##   TweakSceneTabs.replace(my_tab_bar, self)   # false = not found, keep it yourself
-##   TweakSceneTabs.hide(self)                  # screen without tabs: a single "Home" tab
+##   TwkSceneTabs.replace(my_tab_bar, self)   # false = not found, keep it yourself
+##   TwkSceneTabs.hide(self)                  # screen without tabs: a single "Home" tab
 ## Leaving the screen brings the scene tabs back. The editor has no API for that row:
-## it is the one holding the distraction-free button (see TweakEditorBar).
+## it is the one holding the distraction-free button (see TwkEditorBar).
 
 static var _showing := {}  # screen instance id -> true while its tabs replace the scene tabs
 
@@ -59,7 +59,7 @@ static func replace(tabs: Control, screen: Control) -> bool:
 
 ## The editor's scene TabBar (its "+" button is a child of it).
 static func _scene_tab_bar() -> TabBar:
-	var df := TweakEditorBar._distraction_free_button()
+	var df := TwkEditorBar._distraction_free_button()
 	if df == null:
 		return null
 	for c in df.get_parent().get_children():

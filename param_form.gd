@@ -1,32 +1,32 @@
 @tool
-class_name TweakParamForm
+class_name TwkParamForm
 extends VBoxContainer
-## Builds an editable form from a schema: Callable() -> Array[TweakParam].
+## Builds an editable form from a schema: Callable() -> Array[TwkParam].
 ## Works in the editor (undo/redo, EditorSpinSlider) and at runtime (plain widgets).
 ##
-##   var form := TweakParamForm.new()
+##   var form := TwkParamForm.new()
 ##   form.undo_redo = plugin.get_undo_redo()       # optional
-##   form.style = TweakFormStyle.cards()              # optional look (default: flat)
-##   form.schema = func() -> Array: return [TweakParam.auto(cfg, &"gain_per_second")]
+##   form.style = TwkFormStyle.cards()              # optional look (default: flat)
+##   form.schema = func() -> Array: return [TwkParam.auto(cfg, &"gain_per_second")]
 ##   form.edited.connect(func(_o, _p): cfg.emit_changed())
 ##   add_child(form)
 ##
-## New widget kinds: TweakParamForm.register_widget(&"vec2", func(form, p, slot): ...)
+## New widget kinds: TwkParamForm.register_widget(&"vec2", func(form, p, slot): ...)
 ## A builder adds its controls to `slot` (use form.row / form.add_hint / form.add_reset /
 ## form.commit) and registers a refresh Callable with form.on_refresh().
 
 ## A value was changed by the user (also fires on undo / redo).
 signal edited(target: Object, prop: StringName)
 
-const ACCENT := TweakFormStyle.ACCENT
-const HINT_COLOR := TweakFormStyle.HINT
+const ACCENT := TwkFormStyle.ACCENT
+const HINT_COLOR := TwkFormStyle.HINT
 
-## kind -> Callable(form: TweakParamForm, p: TweakParam, slot: VBoxContainer)
+## kind -> Callable(form: TwkParamForm, p: TwkParam, slot: VBoxContainer)
 static var _builders: Dictionary = {}
 
 var schema := Callable()
 var undo_redo: Object
-var style: TweakFormStyle = TweakFormStyle.new()
+var style: TwkFormStyle = TwkFormStyle.new()
 ## Prefix of undo action names.
 var action_prefix := "Edit"
 
@@ -123,7 +123,7 @@ func on_refresh(fn: Callable) -> void:
 
 
 ## Labelled row (label column + widget area). Returns the row to add the widget to.
-func row(slot: Control, p: TweakParam) -> HBoxContainer:
+func row(slot: Control, p: TwkParam) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	var l := Label.new()
 	l.text = p.label
@@ -138,7 +138,7 @@ func row(slot: Control, p: TweakParam) -> HBoxContainer:
 
 
 ## Grey derived-value line under a widget, fed by p.hint_fn.
-func add_hint(slot: Control, p: TweakParam) -> void:
+func add_hint(slot: Control, p: TwkParam) -> void:
 	if not p.hint_fn.is_valid():
 		return
 	var hint := Label.new()
@@ -157,7 +157,7 @@ func add_hint(slot: Control, p: TweakParam) -> void:
 ## "Reset" arrow at the end of a row, visible only while the value differs.
 ## `get_default` () -> {prop: value} (default: the script default of p.prop).
 ## `describe` (defaults: Dictionary) -> String customises the tooltip.
-func add_reset(h: HBoxContainer, p: TweakParam, get_default := Callable(), what := "default", describe := Callable()) -> void:
+func add_reset(h: HBoxContainer, p: TwkParam, get_default := Callable(), what := "default", describe := Callable()) -> void:
 	if not style.reset_buttons or not p.resettable or p.target == null:
 		return
 	var props: Array = [p.prop]
@@ -180,7 +180,7 @@ func add_reset(h: HBoxContainer, p: TweakParam, get_default := Callable(), what 
 		if not d.is_empty():
 			commit_many(p.target, d, "Reset " + p.label))
 	h.add_child(b)
-	var suffix := TweakFormat.suffix(p.unit_id)
+	var suffix := TwkFormat.suffix(p.unit_id)
 	on_refresh(func() -> void:
 		if not is_instance_valid(b):
 			return
@@ -246,14 +246,14 @@ func _after_change(target: Object, prop: StringName, rebuild_after: bool) -> voi
 
 
 ## Spin slider: EditorSpinSlider in the editor, SpinBox at runtime.
-func make_spin(p: TweakParam) -> Range:
+func make_spin(p: TwkParam) -> Range:
 	var s: Range
 	if Engine.is_editor_hint() and ClassDB.class_exists(&"EditorSpinSlider"):
 		s = ClassDB.instantiate(&"EditorSpinSlider")
-		s.set(&"suffix", TweakFormat.suffix(p.unit_id))
+		s.set(&"suffix", TwkFormat.suffix(p.unit_id))
 	else:
 		s = SpinBox.new()
-		(s as SpinBox).suffix = TweakFormat.suffix(p.unit_id).strip_edges()
+		(s as SpinBox).suffix = TwkFormat.suffix(p.unit_id).strip_edges()
 	s.min_value = p.min_value
 	s.max_value = p.max_value
 	s.step = p.step_value
@@ -261,7 +261,7 @@ func make_spin(p: TweakParam) -> Range:
 	s.allow_lesser = p.allow_lesser
 	s.size_flags_horizontal = SIZE_EXPAND_FILL
 	# Right-click / Escape while dragging puts the value back (Blender style).
-	TweakDragCancel.attach(s)
+	TwkDragCancel.attach(s)
 	return s
 
 
@@ -277,11 +277,11 @@ static func same(a: Variant, b: Variant) -> bool:
 
 static func fmt_value(v: Variant) -> String:
 	if v is float:
-		return TweakFormat.n(v)
+		return TwkFormat.n(v)
 	if v is bool:
 		return "on" if v else "off"
 	if v is Vector3:
-		return "(%s, %s, %s)" % [TweakFormat.n(v.x), TweakFormat.n(v.y), TweakFormat.n(v.z)]
+		return "(%s, %s, %s)" % [TwkFormat.n(v.x), TwkFormat.n(v.y), TwkFormat.n(v.z)]
 	if v is PackedStringArray or v is Array:
 		return "[%s]" % ", ".join(PackedStringArray(Array(v).map(func(x): return str(x)))) if not v.is_empty() else "none"
 	if v is StringName or v is String:
@@ -291,7 +291,7 @@ static func fmt_value(v: Variant) -> String:
 
 # ------------------------------------------------------------------ built-in widgets
 
-static func _build_num(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_num(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var s := form.make_spin(p)
 	s.tooltip_text = p.tooltip
 	s.value = float(p.get_value())
@@ -305,7 +305,7 @@ static func _build_num(form: TweakParamForm, p: TweakParam, slot: VBoxContainer)
 			s.set_value_no_signal(float(p.get_value())))
 
 
-static func _build_bool(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_bool(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var c := CheckBox.new()
 	c.text = p.label
 	c.tooltip_text = p.tooltip
@@ -322,7 +322,7 @@ static func _build_bool(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 			c.set_pressed_no_signal(bool(p.get_value())))
 
 
-static func _build_enum(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_enum(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var o := OptionButton.new()
 	for it in p.choices:
 		o.add_item(str(it))
@@ -339,7 +339,7 @@ static func _build_enum(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 			o.select(int(p.get_value())))
 
 
-static func _build_pick(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_pick(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var o := OptionButton.new()
 	var empty: String = p.data.get("empty_label", "none")
 	var labels: Array = p.data.get("labels", [])
@@ -366,7 +366,7 @@ static func _build_pick(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 			o.select(idx))
 
 
-static func _build_flags(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_flags(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var h := form.row(slot, p)
 	var flow := HFlowContainer.new()
 	flow.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -393,7 +393,7 @@ static func _build_flags(form: TweakParamForm, p: TweakParam, slot: VBoxContaine
 				boxes[i].set_pressed_no_signal(cur.has(StringName(str(p.choices[i])))))
 
 
-static func _build_color(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_color(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var c := ColorPickerButton.new()
 	c.color = p.get_value()
 	c.tooltip_text = p.tooltip
@@ -409,7 +409,7 @@ static func _build_color(form: TweakParamForm, p: TweakParam, slot: VBoxContaine
 			c.color = p.get_value())
 
 
-static func _build_text(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_text(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var e := LineEdit.new()
 	e.text = str(p.get_value())
 	e.tooltip_text = p.tooltip
@@ -428,7 +428,7 @@ static func _build_text(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 			e.text = str(p.get_value()))
 
 
-static func _build_vec3(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_vec3(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var h := form.row(slot, p)
 	var spins: Array[Range] = []
 	for i in 3:
@@ -450,15 +450,15 @@ static func _build_vec3(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 				spins[i].set_value_no_signal((p.get_value() as Vector3)[i]))
 
 
-static func _build_section(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_section(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	form.style.build_section(form, p, slot)
 
 
-static func _build_sub(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_sub(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var h := HBoxContainer.new()
 	if p.target and p.prop != &"":
-		# Editable title: click and type (TweakInlineName).
-		var name := TweakInlineName.make(form, p.target, p.prop, {"font_size": 14, "color": Color(0.95, 0.85, 0.7)})
+		# Editable title: click and type (TwkInlineName).
+		var name := TwkInlineName.make(form, p.target, p.prop, {"font_size": 14, "color": Color(0.95, 0.85, 0.7)})
 		name.size_flags_horizontal = SIZE_EXPAND_FILL
 		h.add_child(name)
 	else:
@@ -477,7 +477,7 @@ static func _build_sub(form: TweakParamForm, p: TweakParam, slot: VBoxContainer)
 	slot.add_child(h)
 
 
-static func _build_note(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_note(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var l := Label.new()
 	l.text = p.label
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -485,7 +485,7 @@ static func _build_note(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 	slot.add_child(l)
 
 
-static func _build_info(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_info(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.fit_content = true
@@ -498,7 +498,7 @@ static func _build_info(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 			r.text = str(fn.call()))
 
 
-static func _build_button(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_button(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var b := Button.new()
 	b.text = p.label
 	b.tooltip_text = p.tooltip
@@ -506,7 +506,7 @@ static func _build_button(form: TweakParamForm, p: TweakParam, slot: VBoxContain
 	slot.add_child(b)
 
 
-static func _build_list(form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> void:
+static func _build_list(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var arr: Array = p.get_value()
 	var schema_fn: Callable = p.data.item_schema
 	var title_fn: Callable = p.data.get("title_fn", Callable())
@@ -527,7 +527,7 @@ static func _build_list(form: TweakParamForm, p: TweakParam, slot: VBoxContainer
 		if title == "":
 			title = "#%d" % i
 		var idx := i
-		var head := TweakParam.sub(title, func() -> void:
+		var head := TwkParam.sub(title, func() -> void:
 			var a: Array = p.get_value().duplicate()
 			a.remove_at(idx)
 			form.commit(p.target, p.prop, a, "Remove " + title, true))

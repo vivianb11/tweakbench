@@ -1,16 +1,16 @@
 @tool
-class_name TweakParam
+class_name TwkParam
 extends RefCounted
-## One declarative entry of a parameter form (TweakParamForm). Build with the static
+## One declarative entry of a parameter form (TwkParamForm). Build with the static
 ## constructors, then chain options:
 ##
-##   TweakParam.num(design, &"real_seconds_per_day", "Day length").limits(10, 7200, 1).unit(&"s") \
-##       .hint(func() -> String: return "= %s" % TweakFormat.dur(design.real_seconds_per_day)) \
+##   TwkParam.num(design, &"real_seconds_per_day", "Day length").limits(10, 7200, 1).unit(&"s") \
+##       .hint(func() -> String: return "= %s" % TwkFormat.dur(design.real_seconds_per_day)) \
 ##       .tip("Shown as the field's tooltip.")
-##   TweakParam.auto(design, &"moon_radius_km")          # range / unit / label read from @export
+##   TwkParam.auto(design, &"moon_radius_km")          # range / unit / label read from @export
 ##
-## `kind` picks the widget builder registered in TweakParamForm (add your own with
-## TweakParamForm.register_widget(&"my_kind", builder) and TweakParam.custom(&"my_kind", ...)).
+## `kind` picks the widget builder registered in TwkParamForm (add your own with
+## TwkParamForm.register_widget(&"my_kind", builder) and TwkParam.custom(&"my_kind", ...)).
 
 var kind: StringName
 var target: Object
@@ -38,8 +38,8 @@ var resettable := true
 var data: Dictionary = {}
 
 
-static func _make(k: StringName, obj: Object, p: StringName, l: String) -> TweakParam:
-	var r := TweakParam.new()
+static func _make(k: StringName, obj: Object, p: StringName, l: String) -> TwkParam:
+	var r := TwkParam.new()
 	r.kind = k
 	r.target = obj
 	r.prop = p
@@ -49,30 +49,30 @@ static func _make(k: StringName, obj: Object, p: StringName, l: String) -> Tweak
 
 # ------------------------------------------------------------------ constructors
 
-static func num(obj: Object, p: StringName, l := "") -> TweakParam:
+static func num(obj: Object, p: StringName, l := "") -> TwkParam:
 	return _make(&"num", obj, p, l)
 
 
-static func check(obj: Object, p: StringName, l := "") -> TweakParam:
+static func check(obj: Object, p: StringName, l := "") -> TwkParam:
 	return _make(&"bool", obj, p, l)
 
 
-static func choice(obj: Object, p: StringName, l: String, items: Array) -> TweakParam:
+static func choice(obj: Object, p: StringName, l: String, items: Array) -> TwkParam:
 	var r := _make(&"enum", obj, p, l)
 	r.choices = items
 	return r
 
 
-static func color(obj: Object, p: StringName, l := "") -> TweakParam:
+static func color(obj: Object, p: StringName, l := "") -> TwkParam:
 	return _make(&"color", obj, p, l)
 
 
-static func text(obj: Object, p: StringName, l := "") -> TweakParam:
+static func text(obj: Object, p: StringName, l := "") -> TwkParam:
 	return _make(&"text", obj, p, l)
 
 
 ## Vector3 as three spin boxes (x / y / z).
-static func vec3(obj: Object, p: StringName, l := "") -> TweakParam:
+static func vec3(obj: Object, p: StringName, l := "") -> TwkParam:
 	var r := _make(&"vec3", obj, p, l)
 	r.limits(-5, 5, 0.01)
 	return r
@@ -80,7 +80,7 @@ static func vec3(obj: Object, p: StringName, l := "") -> TweakParam:
 
 ## Value (String / StringName / int…) picked from `values`; "" shown as `empty_label`.
 ## Unlike choice() (which stores the index), this stores the value itself.
-static func pick(obj: Object, p: StringName, l: String, values: Array, empty_label := "none") -> TweakParam:
+static func pick(obj: Object, p: StringName, l: String, values: Array, empty_label := "none") -> TwkParam:
 	var r := _make(&"pick", obj, p, l)
 	r.choices = values
 	r.data.empty_label = empty_label
@@ -88,14 +88,14 @@ static func pick(obj: Object, p: StringName, l: String, values: Array, empty_lab
 
 
 ## Array[StringName] edited as a row of toggles (order kept as in `values`).
-static func flags(obj: Object, p: StringName, l: String, values: Array) -> TweakParam:
+static func flags(obj: Object, p: StringName, l: String, values: Array) -> TwkParam:
 	var r := _make(&"flags", obj, p, l)
 	r.choices = values
 	return r
 
 
 ## Reads type, range, step, suffix and enum names from the property's @export hints.
-static func auto(obj: Object, p: StringName, l := "") -> TweakParam:
+static func auto(obj: Object, p: StringName, l := "") -> TwkParam:
 	for info in obj.get_property_list():
 		if info.name != String(p):
 			continue
@@ -124,45 +124,45 @@ static func auto(obj: Object, p: StringName, l := "") -> TweakParam:
 				if part.begins_with("suffix:"):
 					r.unit(StringName(part.trim_prefix("suffix:")))
 		return r
-	push_warning("TweakParam.auto: no property '%s' on %s" % [p, obj])
+	push_warning("TwkParam.auto: no property '%s' on %s" % [p, obj])
 	return note("(missing property %s)" % p)
 
 
 ## Starts a section. With a card style, the parameters after it go inside the card.
-static func section(title: String, subtitle_ := "") -> TweakParam:
+static func section(title: String, subtitle_ := "") -> TwkParam:
 	var r := _make(&"section", null, &"", title)
 	r.subtitle = subtitle_
 	return r
 
 
-static func sub(title: String, on_remove := Callable()) -> TweakParam:
+static func sub(title: String, on_remove := Callable()) -> TwkParam:
 	var r := _make(&"sub", null, &"", title)
 	r.data.on_remove = on_remove
 	return r
 
 
-static func note(text_: String) -> TweakParam:
+static func note(text_: String) -> TwkParam:
 	return _make(&"note", null, &"", text_)
 
 
 ## Rich-text block whose content comes from fn() -> String (bbcode), refreshed with the form.
-static func info(fn: Callable) -> TweakParam:
+static func info(fn: Callable) -> TwkParam:
 	var r := _make(&"info", null, &"", " ")
 	r.hint_fn = fn
 	return r
 
 
-static func button(l: String, action: Callable) -> TweakParam:
+static func button(l: String, action: Callable) -> TwkParam:
 	var r := _make(&"button", null, &"", l)
 	r.data.action = action
 	return r
 
 
-## Editable array of Resources: each item shows item_schema(item, index) -> Array[TweakParam]
+## Editable array of Resources: each item shows item_schema(item, index) -> Array[TwkParam]
 ## under a header with a remove button; `factory()` -> Resource enables "+ Add".
 ## title_fn(item) -> String names each item (default: display_name or index).
 static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
-		factory := Callable(), title_fn := Callable()) -> TweakParam:
+		factory := Callable(), title_fn := Callable()) -> TwkParam:
 	var r := _make(&"list", obj, p, l)
 	r.data.item_schema = item_schema
 	r.data.factory = factory
@@ -172,13 +172,13 @@ static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
 
 ## list(): each item's title can be renamed by double-clicking it (edits `prop`
 ## of the item, e.g. display_name), instead of a separate name field.
-func renamable(prop: StringName = &"display_name") -> TweakParam:
+func renamable(prop: StringName = &"display_name") -> TwkParam:
 	data.rename_prop = prop
 	return self
 
 
-## Any widget kind registered with TweakParamForm.register_widget().
-static func custom(k: StringName, obj: Object = null, p: StringName = &"", l := "", payload := {}) -> TweakParam:
+## Any widget kind registered with TwkParamForm.register_widget().
+static func custom(k: StringName, obj: Object = null, p: StringName = &"", l := "", payload := {}) -> TwkParam:
 	var r := _make(k, obj, p, l)
 	r.data = payload
 	return r
@@ -186,7 +186,7 @@ static func custom(k: StringName, obj: Object = null, p: StringName = &"", l := 
 
 # ------------------------------------------------------------------ options (chainable)
 
-func limits(lo: float, hi: float, step := -1.0) -> TweakParam:
+func limits(lo: float, hi: float, step := -1.0) -> TwkParam:
 	min_value = lo
 	max_value = hi
 	allow_lesser = lo < 0.0
@@ -195,43 +195,43 @@ func limits(lo: float, hi: float, step := -1.0) -> TweakParam:
 	return self
 
 
-func unit(u: StringName) -> TweakParam:
+func unit(u: StringName) -> TwkParam:
 	unit_id = u
 	return self
 
 
-func hint(fn: Callable) -> TweakParam:
+func hint(fn: Callable) -> TwkParam:
 	hint_fn = fn
 	return self
 
 
-func tip(t: String) -> TweakParam:
+func tip(t: String) -> TwkParam:
 	tooltip = t
 	return self
 
 
-func visible_if(fn: Callable) -> TweakParam:
+func visible_if(fn: Callable) -> TwkParam:
 	visible_fn = fn
 	return self
 
 
-func rebuilds() -> TweakParam:
+func rebuilds() -> TwkParam:
 	rebuild_on_change = true
 	return self
 
 
 ## Merges extra options into `data` (e.g. {"add_label": "Long cycle"} for lists).
-func with_data(extra: Dictionary) -> TweakParam:
+func with_data(extra: Dictionary) -> TwkParam:
 	data.merge(extra, true)
 	return self
 
 
-func no_reset() -> TweakParam:
+func no_reset() -> TwkParam:
 	resettable = false
 	return self
 
 
-func strict() -> TweakParam:
+func strict() -> TwkParam:
 	allow_greater = false
 	allow_lesser = false
 	return self

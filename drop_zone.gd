@@ -1,17 +1,17 @@
 @tool
-class_name TweakDropZone
+class_name TwkDropZone
 extends PanelContainer
 ## Drag and drop between items of a screen, in two pieces:
-##   - a ⠿ grip that starts the drag:  TweakDropZone.handle(&"cycle", cycle, "Tide", color)
+##   - a ⠿ grip that starts the drag:  TwkDropZone.handle(&"cycle", cycle, "Tide", color)
 ##   - a "Drop here" strip, hidden until a matching drag starts, then shown where
 ##     the item may go, lit under the mouse:
-##       var z := TweakDropZone.new()
+##       var z := TwkDropZone.new()
 ##       z.type = &"cycle"
 ##       z.accepts = func(c: Cycle) -> bool: return c != my_cycle
 ##       z.describe = func(c: Cycle) -> String: return "put %s inside %s" % [c.display_name, my_cycle.display_name]
 ##       z.on_drop = func(c: Cycle) -> void: move(c, my_cycle)
 ##       z.color = col
-## The payload is {"tweak_drag": type, "item": item}: zones only react to their type.
+## The payload is {"twk_drag": type, "item": item}: zones only react to their type.
 
 ## What this zone takes (matches the grip's type).
 var type: StringName
@@ -44,7 +44,7 @@ func _init() -> void:
 
 ## Drag payload of `item`.
 static func payload(drag_type: StringName, item: Variant) -> Dictionary:
-	return {"tweak_drag": drag_type, "item": item}
+	return {"twk_drag": drag_type, "item": item}
 
 
 ## ⠿ grip starting a drag of `item` (preview: a pill with `text` in `col`).
@@ -72,7 +72,7 @@ static func handle(drag_type: StringName, item: Variant, text: String, col := Co
 
 ## The dragged item when `data` is one of ours, else null.
 func item_of(data: Variant) -> Variant:
-	if data is Dictionary and data.get("tweak_drag", &"") == type:
+	if data is Dictionary and data.get("twk_drag", &"") == type:
 		return data.get("item")
 	return null
 

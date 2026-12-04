@@ -1,10 +1,10 @@
 @tool
-class_name TweakFormStyle
+class_name TwkFormStyle
 extends RefCounted
-## Look of an TweakParamForm: how sections, notes and rows are drawn. Swap the style
+## Look of an TwkParamForm: how sections, notes and rows are drawn. Swap the style
 ## to re-skin a whole form without touching its schema:
-##   form.style = TweakFormStyle.cards()       # framed cards
-##   form.style = TweakFormStyle.new()         # flat look
+##   form.style = TwkFormStyle.cards()       # framed cards
+##   form.style = TwkFormStyle.new()         # flat look
 ## Subclass and override build_section() / style_note() for a new look.
 
 const ACCENT := Color(1.0, 0.62, 0.42)
@@ -15,12 +15,12 @@ var label_width := 150.0
 var separation := -1
 ## Notes in grey instead of the default text colour.
 var grey_notes := false
-## Rows get a "reset to default" arrow (TweakParam.no_reset() opts a row out).
+## Rows get a "reset to default" arrow (TwkParam.no_reset() opts a row out).
 var reset_buttons := false
 
 
-static func cards() -> TweakFormStyle:
-	var s := TweakCardStyle.new()
+static func cards() -> TwkFormStyle:
+	var s := TwkCardStyle.new()
 	s.separation = 6
 	s.grey_notes = true
 	s.reset_buttons = true
@@ -29,7 +29,7 @@ static func cards() -> TweakFormStyle:
 
 ## Draws a section header into `slot`. Returns the container the following
 ## parameters go into (a card), or null to keep adding them after the header.
-func build_section(_form: TweakParamForm, p: TweakParam, slot: VBoxContainer) -> Container:
+func build_section(_form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> Container:
 	slot.add_child(HSeparator.new())
 	var l := Label.new()
 	l.text = p.label

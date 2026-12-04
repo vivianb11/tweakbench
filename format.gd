@@ -1,5 +1,5 @@
 @tool
-class_name TweakFormat
+class_name TwkFormat
 extends RefCounted
 ## Number / unit formatting shared by every tool window, form and graph.
 ## Units are StringNames ( &"s", &"km", &"deg"… ). Add one with `register_unit`.
@@ -21,7 +21,7 @@ static func _ensure() -> void:
 	register_unit(&"m", " m", func(v: float) -> String: return "%s m" % n(v))
 
 
-## Adds (or replaces) a unit usable by TweakParam.unit() and TweakFormat.value().
+## Adds (or replaces) a unit usable by TwkParam.unit() and TwkFormat.value().
 static func register_unit(id: StringName, suffix: String, formatter: Callable) -> void:
 	_units[id] = [suffix, formatter]
 

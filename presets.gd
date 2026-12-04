@@ -1,12 +1,12 @@
 @tool
-class_name TweakPresets
+class_name TwkPresets
 extends RefCounted
 ## Data assets edited as presets: the .tres files of a class in a folder, which one
 ## is edited, which one the game uses, saving / duplicating / "use in game", and the
 ## unsaved state (compared with the file on disk, so undoing an edit clears it).
-## Show one with TweakPresetBar.new(presets, key).
+## Show one with TwkPresetBar.new(presets, key).
 ##
-##   var presets := TweakPresets.new()
+##   var presets := TwkPresets.new()
 ##   presets.add({"key": "heat", "title": "Heat", "cls": "HeatConfig", "dir": "res://data/heat/",
 ##       "get_used": func(def) -> String: return game_cfg.heat.resource_path,   # optional
 ##       "set_used": func(def, res) -> void: game_cfg.heat = res; ResourceSaver.save(game_cfg),

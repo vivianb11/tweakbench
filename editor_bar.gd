@@ -1,9 +1,9 @@
 @tool
-class_name TweakEditorBar
+class_name TwkEditorBar
 extends RefCounted
 ## Puts a screen's own buttons in the editor's top-right bar (left of the "⋮" and
 ## distraction-free buttons), shown only while that screen is shown:
-##   TweakEditorBar.place(tools, self)   # false = bar not found, keep `tools` yourself
+##   TwkEditorBar.place(tools, self)   # false = bar not found, keep `tools` yourself
 ## The editor has no API for that bar: it is found from its distraction-free button.
 
 
