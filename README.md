@@ -61,6 +61,10 @@ form.edited.connect(func(_o, _p): cfg.emit_changed())
 add_child(form)
 ```
 
+## Credits
+
+Designed by [vivianb11](https://github.com/vivianb11). Code written with the help of [Claude](https://claude.com/claude-code) (Anthropic).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
