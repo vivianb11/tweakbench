@@ -226,8 +226,12 @@ func _commit(target: Object, values: Dictionary, label: String, rebuild_after: b
 		for k in values:
 			undo_redo.add_do_property(target, k, values[k])
 			undo_redo.add_undo_property(target, k, target.get(k))
-		undo_redo.add_do_method(self, &"_after_change", target, first, rebuild_after)
-		undo_redo.add_undo_method(self, &"_after_change", target, first, rebuild_after)
+		if undo_redo.get_class() == "EditorUndoRedoManager":
+			undo_redo.add_do_method(self, &"_after_change", target, first, rebuild_after)
+			undo_redo.add_undo_method(self, &"_after_change", target, first, rebuild_after)
+		else:  # runtime UndoRedo takes a single Callable
+			undo_redo.add_do_method(_after_change.bind(target, first, rebuild_after))
+			undo_redo.add_undo_method(_after_change.bind(target, first, rebuild_after))
 		undo_redo.commit_action()
 	else:
 		for k in values:
