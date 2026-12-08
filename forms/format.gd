@@ -24,6 +24,21 @@ static func _ensure() -> void:
 ## Adds (or replaces) a unit usable by TwkParam.unit() and TwkFormat.value().
 static func register_unit(id: StringName, suffix: String, formatter: Callable) -> void:
 	_units[id] = [suffix, formatter]
+	_hook_exit()
+
+
+## A formatter may be a lambda of another script. Still held in this static var when
+## scripts unload at exit, it crashes Godot: drop every unit when the tree closes
+## (the built-in ones come back on next use).
+static func _hook_exit() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null or tree.root.tree_exiting.is_connected(_on_tree_exit):
+		return
+	tree.root.tree_exiting.connect(_on_tree_exit)
+
+
+static func _on_tree_exit() -> void:
+	_units.clear()
 
 
 static func suffix(unit: StringName) -> String:
