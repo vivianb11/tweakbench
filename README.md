@@ -1,6 +1,6 @@
 # Tweakbench
 
-Building blocks for Godot editor main screens and in-game tuning panels: parameter forms with units and live hints, presets, input bindings, graphs, a 3D viewport, rebindable shortcuts, and panels that pop out to their own windows.
+Building blocks for Godot editor main screens and in-game tuning panels: parameter forms with units and live hints, presets, input bindings, graphs, a node editor, a 3D viewport, rebindable shortcuts, and panels that pop out to their own windows.
 
 Tweakbench adds nothing to the editor by itself. Other plugins build their screens from its `Twk*` classes.
 
@@ -16,6 +16,7 @@ Made for Godot 4.6.
 | `input/` | `TwkInputBindings`, `TwkActionBinding`, `TwkBindingsWidget` | Input bindings as data (keys, mouse, pad) and an editor for them. |
 | `input/` | `TwkShortcuts`, `TwkShortcutCapture` | Rebindable editor shortcuts. |
 | `views/` | `TwkGraph` | 2D graphs with grid, zoom, pan and reset. |
+| `views/` | `TwkNodeGraph` | Node editor (Blender style): typed sockets, wires, zones that hold nodes, add menu, drag and drop from lists, save / load. |
 | `views/` | `TwkViewport3D` | 3D view with look / orbit camera and overlay labels. |
 | `screen/` | `TwkToolbar` | Top-bar buttons that use those shortcuts. |
 | `screen/` | `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar, scene tabs, editor bar. |

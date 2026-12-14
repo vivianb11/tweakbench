@@ -12,7 +12,8 @@ extends EditorPlugin
 ##   presets/  TwkPresets / TwkPresetBar   .tres presets: pick, save, duplicate, use in game
 ##   input/    TwkInputBindings / TwkActionBinding / TwkBindingsWidget   bindings data + editor,
 ##             TwkShortcuts / TwkShortcutCapture   rebindable editor shortcuts
-##   views/    TwkGraph (2D, zoom / pan / reset), TwkViewport3D (look / orbit camera)
+##   views/    TwkGraph (2D, zoom / pan / reset), TwkNodeGraph (node editor with zones),
+##             TwkViewport3D (look / orbit camera)
 ##   screen/   TwkPageList, TwkSceneTabs, TwkEditorBar, TwkToolbar, TwkFullscreen, TwkDetach
 
 const ID := "tweakbench"
