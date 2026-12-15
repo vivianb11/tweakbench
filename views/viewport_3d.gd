@@ -52,6 +52,8 @@ var pan_limit := 100.0
 var turntable := false
 ## Degrees per second.
 var turntable_speed := 20.0
+## show_scene() adds a key light + soft ambient when the view has no light of its own.
+var preview_light := true
 
 var viewport: SubViewport
 var camera: Camera3D
@@ -159,7 +161,27 @@ func show_scene(scene_or_node: Variant) -> Node3D:
 		n.get_parent().remove_child(n)
 	root.add_child(n)
 	_preview = n
+	if preview_light:
+		_ensure_light()
 	return n
+
+
+## A key light and a soft ambient, unless the view or the preview already has a light.
+func _ensure_light() -> void:
+	if not viewport.find_children("*", "Light3D", true, false).is_empty():
+		return
+	var key := DirectionalLight3D.new()
+	key.name = "TwkPreviewLight"
+	key.rotation_degrees = Vector3(-50, -35, 0)
+	viewport.add_child(key)
+	if world_environment.environment == null:
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.16, 0.17, 0.2)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.55, 0.58, 0.65)
+		env.ambient_light_energy = 0.6
+		world_environment.environment = env
 
 
 func preview() -> Node3D:
