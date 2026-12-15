@@ -5,16 +5,19 @@ extends EditorPlugin
 ##   EditorInterface.set_plugin_enabled("tweakbench", true)
 ##
 ## What is in it, by folder:
-##   forms/    TwkParamForm / TwkParam / TwkFormStyle / TwkCardStyle   forms from a schema
-##             (undo, reset, hints), TwkFormat value formatting
-##   widgets/  TwkInlineName (rename in place), TwkTagList, TwkDropZone (+ handle()),
-##             TwkDragCancel (right-click / Esc cancels a value drag)
-##   presets/  TwkPresets / TwkPresetBar   .tres presets: pick, save, duplicate, use in game
+##   forms/    TwkParamForm / TwkParam (auto_all, only_changed, validate_fn) / TwkFormStyle /
+##             TwkCardStyle, TwkFormWidgets / TwkResourceField / TwkListField (field kinds),
+##             TwkFieldPicker, TwkValidation, TwkClipboard, TwkFormat value formatting
+##   widgets/  TwkInlineName, TwkTagList, TwkDropZone (+ handle()), TwkDragCancel,
+##             TwkMenu, TwkToast, TwkAssetGrid
+##   presets/  TwkPresets / TwkPresetBar, TwkDirtyTracker (unsaved state), TwkResourceIndex
 ##   input/    TwkInputBindings / TwkActionBinding / TwkBindingsWidget   bindings data + editor,
 ##             TwkShortcuts / TwkShortcutCapture   rebindable editor shortcuts
-##   views/    TwkGraph (2D, zoom / pan / reset), TwkNodeGraph (node editor with zones),
-##             TwkViewport3D (look / orbit camera)
-##   screen/   TwkPageList, TwkSceneTabs, TwkEditorBar, TwkToolbar, TwkFullscreen, TwkDetach
+##   views/    TwkGraph, TwkChart, TwkTrackView, TwkCompareTable, TwkNodeGraph,
+##             TwkViewport3D (look / orbit camera, previews)
+##   screen/   TwkPageList, TwkSceneTabs, TwkEditorBar, TwkToolbar, TwkFullscreen, TwkDetach,
+##             TwkLayoutState (remembered UI state), TwkShot (command-line screenshots)
+##   examples/ demo.tscn: every class on dummy data
 
 const ID := "tweakbench"
 

@@ -1,6 +1,6 @@
 # Tweakbench
 
-Building blocks for Godot editor main screens and in-game tuning panels: parameter forms with units and live hints, presets, input bindings, graphs, a node editor, a 3D viewport, rebindable shortcuts, and panels that pop out to their own windows.
+Building blocks for Godot editor main screens and in-game tuning panels: parameter forms with units, hints and validation (one line for a whole resource), lists, a changes-only mode for modifier-style data, presets and unsaved tracking, resource indexes, step tracks, comparison tables, charts, a node editor, 3D previews, an asset grid, rebindable shortcuts, command-line screenshots, and panels that pop out to their own windows.
 
 Tweakbench adds nothing to the editor by itself. Other plugins build their screens from its `Twk*` classes.
 
@@ -10,17 +10,31 @@ Made for Godot 4.6.
 
 | Folder | Class | What it does |
 |---|---|---|
-| `forms/` | `TwkParamForm`, `TwkParam`, `TwkFormStyle`, `TwkCardStyle`, `TwkFormat` | Editable forms built from a schema, with undo / redo, reset, hints and units. Work in the editor and at runtime. |
+| `forms/` | `TwkParamForm`, `TwkParam`, `TwkFormStyle`, `TwkCardStyle`, `TwkFormat` | Editable forms built from a schema, with undo / redo, reset, hints and units. Work in the editor and at runtime. `TwkParam.auto_all(obj)` builds a whole grouped form from an object's exports. |
+| `forms/` | `TwkFormWidgets`, `TwkResourceField`, `TwkListField` | The form's field kinds: numbers, text, multi-line text, colours, choices, resource picker, optional values ("Keep"), and lists (reorder, duplicate, insert, limits, folding, badges, save as file / embed). |
+| `forms/` | `TwkFieldPicker` | "Changes only" mode (`form.only_changed`): hides fields at their neutral value, "+ Add field" shows one, ✕ resets it. |
+| `forms/` | `TwkValidation` | `form.validate_fn`: row markers, section counts; the same results on page lists and track views. |
+| `forms/` | `TwkClipboard` | Copy / paste a value or a whole resource (changed fields only), from rows and list items, undoable. |
 | `widgets/` | `TwkInlineName`, `TwkDropZone`, `TwkDragCancel`, `TwkTagList` | Rename in place, drag and drop, right-click / Esc cancels a drag, tag rows. |
+| `widgets/` | `TwkMenu`, `TwkToast` | Context menus from a list, short fading messages. |
+| `widgets/` | `TwkAssetGrid` | Thumbnails of files in folders, with search and size; also a popup picker. |
 | `presets/` | `TwkPresets`, `TwkPresetBar` | `.tres` presets: pick, save, duplicate, "use in game", unsaved state. |
+| `presets/` | `TwkDirtyTracker` | Unsaved state of any resources (undo back to saved clears it), save / revert, Save / Discard / Cancel dialog. |
+| `presets/` | `TwkResourceIndex` | The resource files of a class in some folders, grouped and searchable; fills a `TwkPageList`. |
 | `input/` | `TwkInputBindings`, `TwkActionBinding`, `TwkBindingsWidget` | Input bindings as data (keys, mouse, pad) and an editor for them. |
 | `input/` | `TwkShortcuts`, `TwkShortcutCapture` | Rebindable editor shortcuts. |
 | `views/` | `TwkGraph` | 2D graphs with grid, zoom, pan and reset. |
+| `views/` | `TwkChart` | Line, step and bar charts with categories, legend toggles and a hover readout. |
+| `views/` | `TwkTrackView` | Rows of steps (badges, states, connectors, "+" slot, drag to reorder). |
+| `views/` | `TwkCompareTable` | Values across columns, better / worse highlighted. |
 | `views/` | `TwkNodeGraph` | Node editor (Blender style): typed sockets, wires, zones that hold nodes, add menu, drag and drop from lists, save / load. |
-| `views/` | `TwkViewport3D` | 3D view with look / orbit camera and overlay labels. |
+| `views/` | `TwkViewport3D` | 3D view with look / orbit camera, overlay labels, model previews (`show_scene`, `frame`, turntable). |
 | `screen/` | `TwkToolbar` | Top-bar buttons that use those shortcuts. |
-| `screen/` | `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar, scene tabs, editor bar. |
+| `screen/` | `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar (search, icons, badges, folding groups), scene tabs, editor bar. |
 | `screen/` | `TwkFullscreen`, `TwkDetach` | Full view (docks hidden), pop-out windows. |
+| `screen/` | `TwkLayoutState` | Remembers UI state per tool (splits, folds, selected page…) in the editor or `user://`. |
+| `screen/` | `TwkShot` | Screenshots of a tool's screens and pages from the command line. |
+| `examples/` | demo | A screen using every class above on dummy data. |
 
 Each script starts with a short usage example in its doc comment.
 
@@ -55,12 +69,56 @@ if not EditorInterface.is_plugin_enabled("tweakbench"):
 
 ```gdscript
 var form := TwkParamForm.new()
-form.undo_redo = plugin.get_undo_redo()     # optional
-form.style = TwkFormStyle.cards()            # optional look (default: flat)
-form.schema = func() -> Array: return [TwkParam.auto(cfg, &"gain_per_second")]
-form.edited.connect(func(_o, _p): cfg.emit_changed())
+form.undo_redo = plugin.get_undo_redo()          # optional
+form.style = TwkFormStyle.cards()                 # optional look (default: flat)
+form.schema = func() -> Array: return TwkParam.auto_all(res)   # every @export, grouped
+form.only_changed = true                          # optional: only fields away from their default
+form.edited.connect(func(_o, _p): res.emit_changed())
 add_child(form)
 ```
+
+Pick fields one by one when you want more control:
+
+```gdscript
+form.schema = func() -> Array: return [
+    TwkParam.section("Movement").foldable(),
+    TwkParam.auto(res, &"speed"),
+    TwkParam.num(res, &"cooldown").limits(0, 10, 0.1).unit(&"s").optional(-1.0, "Keep"),
+    TwkParam.list(res, &"tiers", "Tiers", func(t, i): return TwkParam.auto_all(t), func(): return Tier.new()) \
+        .reorderable().duplicable().max_items(5).foldable(),
+]
+```
+
+## Demo
+
+Open `examples/demo.tscn` and run it (F6). It shows forms, the changes-only mode, lists, the track view, the comparison table, the chart, the 3D preview, the asset grid, unsaved tracking, validation, copy / paste and toasts on a few dummy resources in `examples/data/`.
+
+## Screenshots from the command line
+
+A tool registers its screen with `TwkShot.register(screen_id, open_fn)`; then (not with `--headless`, a renderer is needed):
+
+```sh
+# a runtime screen
+godot --path <project> res://addons/tweakbench/examples/demo.tscn -- --twk-shot=tweakbench_demo:chart --twk-shot-out=/tmp/chart.png
+# an editor main screen (the plugin registers it when it loads)
+godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.png --twk-shot-delay=1
+```
+
+`--twk-shot=<screen>[:<page>]`, `--twk-shot-out=<path.png>`, `--twk-shot-delay=<seconds>` (default 0.5). Godot quits with exit code 0 once the PNG is saved, 1 on failure or if nothing registers the screen within 30 s.
+
+## Changes
+
+### 1.3
+
+New: `TwkParam.auto_all()`, the changes-only mode, resource picker, optional values, multi-line text, richer lists, `TwkTrackView`, `TwkResourceIndex`, `TwkDirtyTracker`, `TwkShot`, `TwkCompareTable`, `TwkChart`, 3D previews, `TwkAssetGrid`, `TwkMenu`, `TwkToast`, `TwkLayoutState`, foldable sections, `TwkClipboard`, validation, and the demo.
+
+Behaviour changes to know when updating:
+
+- `TwkParam.auto()` now gives a Vector3 field for `Vector3` properties and a read-only note for types it has no field for (it used to give a number field for both), a resource picker for resources and a list for typed arrays of resources.
+- `TwkPageList` puts each page in a row (button + badges): `button(id)` still returns the page's button, but the list's direct children are now rows.
+- `list()` items have a ⋯ menu and a right-click menu; items fall back to `resource_name` before their index for their title.
+- The form's widget builders moved to `TwkFormWidgets` / `TwkListField` / `TwkResourceField` (they were private functions of `TwkParamForm`).
+- `TwkPresets` keeps its API; its unsaved state now comes from `TwkDirtyTracker`.
 
 ## Credits
 
