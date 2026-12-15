@@ -32,6 +32,19 @@ var action_prefix := "Edit"
 ## Tool id under which UI state (folded sections / items) is kept across sessions
 ## (TwkLayoutState). Empty: remembered while the form lives.
 var state_key := ""
+## "Changes only": hide rows still at their neutral value; "+ Add field" shows one,
+## ✕ on a row resets it to neutral and hides it. Toggling it is not an edit.
+var only_changed := false:
+	set(v):
+		if v == only_changed:
+			return
+		only_changed = v
+		if is_inside_tree():
+			rebuild()
+## Callable(target, prop) -> neutral value (default: the property's script default).
+var neutral_fn := Callable()
+## only_changed: show "N fields changed" above the form.
+var show_changed_count := true
 
 var _refreshers: Array[Callable] = []
 var _updating := false
@@ -40,6 +53,13 @@ var _folds := {}
 var _fold_arrow: Button
 ## "<target id>:<prop>" -> last value before "Keep" was ticked (optional rows)
 var _kept := {}
+## only_changed: "<target id>:<prop>" of rows shown although neutral
+var _revealed := {}
+## [{p, slot, section}] value rows of the last build
+var _rows: Array = []
+## [{title, slot, body}] sections of the last build
+var _sections: Array = []
+var _count_label: Label
 
 
 static func register_widget(kind: StringName, builder: Callable) -> void:
@@ -83,8 +103,15 @@ func rebuild() -> void:
 		remove_child(c)
 		c.queue_free()
 	_refreshers.clear()
+	_rows.clear()
+	_sections.clear()
+	_count_label = null
+	if only_changed:
+		_add_changed_header()
 	if schema.is_valid():
 		add_params(self, schema.call())
+	if only_changed:
+		on_refresh(_update_sections)
 	refresh()
 
 
@@ -116,6 +143,8 @@ func add_params(parent: Control, params: Array) -> void:
 			into = c if c else parent
 			if p.data.get("foldable", false):
 				into = _make_fold_body(p, slot, into)
+			_sections.append({"title": p.label, "slot": slot, "body": into if into != parent else null,
+					"fold": _fold_id(p) if p.data.get("foldable", false) else ""})
 		else:
 			var b: Callable = _builders.get(p.kind, Callable())
 			if b.is_valid():
@@ -124,11 +153,118 @@ func add_params(parent: Control, params: Array) -> void:
 				var l := Label.new()
 				l.text = "[no widget for kind '%s']" % p.kind
 				slot.add_child(l)
-		if p.visible_fn.is_valid():
+		var tracked := only_changed and is_value_param(p)
+		if tracked:
+			_rows.append({"p": p, "slot": slot, "section": _sections.size() - 1})
+		if p.visible_fn.is_valid() or tracked:
 			var fn: Callable = p.visible_fn
 			on_refresh(func() -> void:
 				if is_instance_valid(slot):
-					slot.visible = fn.call())
+					slot.visible = (not fn.is_valid() or fn.call()) and (not tracked or _row_shown(p)))
+
+
+# ------------------------------------------------------------------ changes only
+
+## A row editing a value (not a section, note, button…).
+static func is_value_param(p: TwkParam) -> bool:
+	return p.target != null and p.prop != &"" and not p.kind in [&"section", &"sub", &"note", &"info", &"button"]
+
+
+## The neutral value of a field (neutral_fn, else the script default).
+func neutral_value(target: Object, prop: StringName) -> Variant:
+	if neutral_fn.is_valid():
+		return neutral_fn.call(target, prop)
+	var sc := target.get_script() as Script if target else null
+	return sc.get_property_default_value(prop) if sc else null
+
+
+func is_neutral(p: TwkParam) -> bool:
+	return same(p.get_value(), neutral_value(p.target, p.prop))
+
+
+## Number of rows away from their neutral value (only_changed mode).
+func changed_count() -> int:
+	return _rows.filter(func(r: Dictionary) -> bool: return not is_neutral(r.p)).size()
+
+
+## Fields hidden because neutral: [{id, title, section}] (id for reveal()).
+func hidden_fields() -> Array:
+	var out := []
+	for i in _rows.size():
+		var r: Dictionary = _rows[i]
+		if not _row_shown(r.p) and (not r.p.visible_fn.is_valid() or r.p.visible_fn.call()):
+			out.append({"id": i, "title": r.p.label, "section": _sections[r.section].title if r.section >= 0 else ""})
+	return out
+
+
+## Shows a hidden neutral row (from hidden_fields()) and focuses it.
+func reveal(id: int) -> void:
+	if id < 0 or id >= _rows.size():
+		return
+	var r: Dictionary = _rows[id]
+	_revealed[_row_key(r.p)] = true
+	refresh()
+	var focus := _first_focusable(r.slot)
+	if focus:
+		(func() -> void:
+			if is_instance_valid(focus) and focus.is_inside_tree():
+				focus.grab_focus()).call_deferred()
+
+
+## ✕ of a row: back to neutral (undoable) and hidden.
+func remove_field(p: TwkParam) -> void:
+	_revealed.erase(_row_key(p))
+	var nv: Variant = neutral_value(p.target, p.prop)
+	if same(p.get_value(), nv):
+		refresh()
+	else:
+		commit_many(p.target, {p.prop: nv}, "Remove " + p.label)
+
+
+func _row_key(p: TwkParam) -> String:
+	return "%d:%s" % [p.target.get_instance_id(), p.prop]
+
+
+func _row_shown(p: TwkParam) -> bool:
+	return not only_changed or _revealed.has(_row_key(p)) or not is_neutral(p)
+
+
+func _add_changed_header() -> void:
+	var h := HBoxContainer.new()
+	_count_label = Label.new()
+	_count_label.add_theme_color_override(&"font_color", HINT_COLOR)
+	_count_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	_count_label.visible = show_changed_count
+	h.add_child(_count_label)
+	var add := Button.new()
+	add.text = "+ Add field"
+	add.tooltip_text = "Show a field still at its neutral value"
+	add.pressed.connect(func() -> void:
+		TwkFieldPicker.open(add, hidden_fields(), func(id: Variant) -> void: reveal(int(id))))
+	h.add_child(add)
+	add_child(h)
+
+
+func _update_sections() -> void:
+	for i in _sections.size():
+		var rows := _rows.filter(func(r: Dictionary) -> bool: return r.section == i)
+		var any := rows.is_empty() or rows.any(func(r: Dictionary) -> bool: return is_instance_valid(r.slot) and r.slot.visible)
+		var s: Dictionary = _sections[i]
+		if is_instance_valid(s.slot):
+			s.slot.visible = any
+		var body: Control = s.body
+		if body and is_instance_valid(body) and not s.slot.is_ancestor_of(body):
+			body.visible = any and (s.fold == "" or fold_open(s.fold))
+	if _count_label:
+		var n := changed_count()
+		_count_label.text = "%d field%s changed" % [n, "" if n == 1 else "s"]
+
+
+func _first_focusable(n: Node) -> Control:
+	for c in n.find_children("*", "Control", true, false):
+		if (c as Control).focus_mode != Control.FOCUS_NONE and c.is_visible_in_tree():
+			return c
+	return null
 
 
 # ------------------------------------------------------------------ folding
@@ -257,6 +393,14 @@ func add_hint(slot: Control, p: TwkParam) -> void:
 ## `get_default` () -> {prop: value} (default: the script default of p.prop).
 ## `describe` (defaults: Dictionary) -> String customises the tooltip.
 func add_reset(h: HBoxContainer, p: TwkParam, get_default := Callable(), what := "default", describe := Callable()) -> void:
+	if only_changed and is_value_param(p):
+		var x := Button.new()
+		x.text = "✕"
+		x.flat = true
+		x.focus_mode = Control.FOCUS_NONE
+		x.tooltip_text = "Remove: back to its neutral value"
+		x.pressed.connect(remove_field.bind(p))
+		h.add_child(x)
 	if not style.reset_buttons or not p.resettable or p.target == null:
 		return
 	var props: Array = [p.prop]
