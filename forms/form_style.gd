@@ -31,11 +31,15 @@ static func cards() -> TwkFormStyle:
 ## parameters go into (a card), or null to keep adding them after the header.
 func build_section(_form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> Container:
 	slot.add_child(HSeparator.new())
+	var head := HBoxContainer.new()
+	if p.data.get("foldable", false):
+		head.add_child(_form.fold_button(p))
 	var l := Label.new()
 	l.text = p.label
 	l.add_theme_font_size_override(&"font_size", 16)
 	l.add_theme_color_override(&"font_color", ACCENT)
-	slot.add_child(l)
+	head.add_child(l)
+	slot.add_child(head)
 	if p.subtitle != "":
 		var st := Label.new()
 		st.text = p.subtitle

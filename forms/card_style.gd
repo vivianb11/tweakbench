@@ -28,6 +28,8 @@ func build_section(_form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> Con
 	card.add_child(v)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override(&"separation", 10)
+	if p.data.get("foldable", false):
+		head.add_child(_form.fold_button(p))
 	var l := Label.new()
 	l.text = p.label.to_upper()
 	l.add_theme_font_size_override(&"font_size", 13)

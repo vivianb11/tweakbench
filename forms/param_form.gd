@@ -29,9 +29,15 @@ var undo_redo: Object
 var style: TwkFormStyle = TwkFormStyle.new()
 ## Prefix of undo action names.
 var action_prefix := "Edit"
+## Tool id under which UI state (folded sections / items) is kept across sessions
+## (TwkLayoutState). Empty: remembered while the form lives.
+var state_key := ""
 
 var _refreshers: Array[Callable] = []
 var _updating := false
+## fold id -> open
+var _folds := {}
+var _fold_arrow: Button
 
 
 static func register_widget(kind: StringName, builder: Callable) -> void:
@@ -101,8 +107,11 @@ func add_params(parent: Control, params: Array) -> void:
 		# A section starts at the top level again, and may open a container (card).
 		(parent if p.kind == &"section" else into).add_child(slot)
 		if p.kind == &"section":
+			_fold_arrow = null
 			var c := style.build_section(self, p, slot)
 			into = c if c else parent
+			if p.data.get("foldable", false):
+				into = _make_fold_body(p, slot, into)
 		else:
 			var b: Callable = _builders.get(p.kind, Callable())
 			if b.is_valid():
@@ -116,6 +125,58 @@ func add_params(parent: Control, params: Array) -> void:
 			on_refresh(func() -> void:
 				if is_instance_valid(slot):
 					slot.visible = fn.call())
+
+
+# ------------------------------------------------------------------ folding
+
+## Is the fold `id` open? (`default_open` until the user toggles it.)
+func fold_open(id: String, default_open := true) -> bool:
+	if _folds.has(id):
+		return _folds[id]
+	return bool(TwkLayoutState.get_value(state_key, "fold:" + id, default_open))
+
+
+func set_fold_open(id: String, open: bool) -> void:
+	_folds[id] = open
+	TwkLayoutState.set_value(state_key, "fold:" + id, open)
+
+
+## The ▾ / ▸ arrow of a foldable section; styles put it in their header.
+func fold_button(p: TwkParam) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = true
+	b.tooltip_text = "Fold / unfold"
+	b.button_pressed = fold_open(_fold_id(p), p.data.get("fold_default", true))
+	b.text = "▾" if b.button_pressed else "▸"
+	_fold_arrow = b
+	return b
+
+
+## Links an arrow to a body that shows / hides with it.
+func bind_fold(arrow: Button, body: Control, id: String) -> void:
+	body.visible = arrow.button_pressed
+	arrow.toggled.connect(func(on: bool) -> void:
+		arrow.text = "▾" if on else "▸"
+		body.visible = on
+		set_fold_open(id, on))
+
+
+func _fold_id(p: TwkParam) -> String:
+	return "%s:%s" % [p.kind, p.label]
+
+
+func _make_fold_body(p: TwkParam, slot: Control, into: Control) -> Control:
+	if _fold_arrow == null:  # a style that doesn't place the arrow: put it above
+		slot.add_child(fold_button(p))
+		slot.move_child(_fold_arrow, 0)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = SIZE_EXPAND_FILL
+	into.add_child(body)
+	bind_fold(_fold_arrow, body, _fold_id(p))
+	_fold_arrow = null
+	return body
 
 
 func on_refresh(fn: Callable) -> void:

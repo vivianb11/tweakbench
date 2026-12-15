@@ -226,6 +226,14 @@ func with_data(extra: Dictionary) -> TwkParam:
 	return self
 
 
+## section() / list(): the user can fold it to its header; the state is remembered
+## (per form, and across sessions with form.state_key).
+func foldable(default_open := true) -> TwkParam:
+	data.foldable = true
+	data.fold_default = default_open
+	return self
+
+
 func no_reset() -> TwkParam:
 	resettable = false
 	return self
