@@ -148,7 +148,10 @@ func _draw() -> void:
 	var sx := 1.0 if not _categories.is_empty() else nice_step(world.size.x)
 	_grid_lines(sx, nice_step(world.size.y))
 	var bars := _series.filter(func(s: Dictionary) -> bool: return s.kind == &"bar" and not s.hidden)
-	for s in _series:
+	# bars first, lines on top
+	var order := _series.filter(func(x: Dictionary) -> bool: return x.kind == &"bar") \
+			+ _series.filter(func(x: Dictionary) -> bool: return x.kind != &"bar")
+	for s in order:
 		if s.hidden:
 			continue
 		match s.kind:

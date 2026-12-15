@@ -75,7 +75,7 @@ func add_page(id: StringName, title: String, tip := "", icon: Texture2D = null) 
 	var b := Button.new()
 	b.text = title
 	b.icon = icon
-	b.expand_icon = false
+	b.add_theme_constant_override(&"icon_max_width", 18)
 	b.toggle_mode = true
 	b.button_group = group
 	b.flat = true

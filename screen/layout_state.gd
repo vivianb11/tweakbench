@@ -26,7 +26,8 @@ static func get_value(tool_id: String, key: String, default: Variant = null) -> 
 	var es := _editor_settings()
 	if es:
 		return es.get_project_metadata(SECTION_PREFIX + tool_id, key, default)
-	return _file().get_value(tool_id, key, default)
+	var f := _file()
+	return f.get_value(tool_id, key, default) if f.has_section_key(tool_id, key) else default
 
 
 static func set_value(tool_id: String, key: String, value: Variant) -> void:
@@ -36,7 +37,7 @@ static func set_value(tool_id: String, key: String, value: Variant) -> void:
 	if es:
 		es.set_project_metadata(SECTION_PREFIX + tool_id, key, value)
 		return
-	_file().set_value(tool_id, key, value)
+	_file().set_value(tool_id, key, value)  # null erases the key
 	_cfg.save(PATH)
 
 
