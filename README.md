@@ -14,6 +14,7 @@ Made for Godot 4.6.
 | `forms/` | `TwkFormWidgets`, `TwkResourceField`, `TwkListField` | The form's field kinds: numbers, text, multi-line text, colours, choices, resource picker, optional values ("Keep"), and lists (reorder, duplicate, insert, limits, folding, badges, save as file / embed). |
 | `forms/` | `TwkFieldPicker` | "Changes only" mode (`form.only_changed`): hides fields at their neutral value, "+ Add field" shows one, ✕ resets it. |
 | `forms/` | `TwkValidation` | `form.validate_fn`: row markers, section counts; the same results on page lists and track views. |
+| `forms/` | `TwkMultiTarget` | `form.targets = [a, b, c]`: one form over several objects of a class; differing values show "—", an edit writes them all in one undo step. |
 | `forms/` | `TwkClipboard` | Copy / paste a value or a whole resource (changed fields only), from rows and list items, undoable. |
 | `widgets/` | `TwkInlineName`, `TwkDropZone`, `TwkDragCancel`, `TwkTagList` | Rename in place, drag and drop, right-click / Esc cancels a drag, tag rows. |
 | `widgets/` | `TwkMenu`, `TwkToast` | Context menus from a list, short fading messages. |
@@ -26,6 +27,7 @@ Made for Godot 4.6.
 | `views/` | `TwkGraph` | 2D graphs with grid, zoom, pan and reset. |
 | `views/` | `TwkChart` | Line, step and bar charts with categories, legend toggles and a hover readout. |
 | `views/` | `TwkTrackView` | Rows of steps (badges, states, connectors, "+" slot, drag to reorder). |
+| `views/` | `TwkTable` | Spreadsheet: objects as rows, properties as columns, cells are the form's fields (undo), sort by column, column chooser, frozen first column. |
 | `views/` | `TwkCompareTable` | Values across columns, better / worse highlighted. |
 | `views/` | `TwkNodeGraph` | Node editor (Blender style): typed sockets, wires, zones that hold nodes, add menu, drag and drop from lists, save / load. |
 | `views/` | `TwkViewport3D` | 3D view with look / orbit camera, overlay labels, model previews (`show_scene`, `frame`, turntable). |
@@ -91,7 +93,7 @@ form.schema = func() -> Array: return [
 
 ## Demo
 
-Open `examples/demo.tscn` and run it (F6). It shows forms, the changes-only mode, lists, the track view, the comparison table, the chart, the 3D preview, the asset grid, unsaved tracking, validation, copy / paste and toasts on a few dummy resources in `examples/data/`.
+Open `examples/demo.tscn` and run it (F6). It shows forms, the changes-only mode, lists, the track view, the comparison table, the spreadsheet table, editing all items at once, the chart, the 3D preview, the asset grid, unsaved tracking, validation, copy / paste and toasts on a few dummy resources in `examples/data/`.
 
 ## Screenshots from the command line
 
@@ -107,6 +109,10 @@ godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.pn
 `--twk-shot=<screen>[:<page>]`, `--twk-shot-out=<path.png>`, `--twk-shot-delay=<seconds>` (default 0.5). Godot quits with exit code 0 once the PNG is saved, 1 on failure or if nothing registers the screen within 30 s.
 
 ## Changes
+
+### 1.4
+
+New: `TwkTable` (spreadsheet view) and `TwkParamForm.targets` (one form over several objects, `TwkMultiTarget`), each with a demo page. No behaviour changes: a form without `targets` works as before, and with `targets` set and no `schema` it shows every export of the first target.
 
 ### 1.3
 
