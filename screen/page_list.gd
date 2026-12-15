@@ -91,8 +91,13 @@ func add_page(id: StringName, title: String, tip := "", icon: Texture2D = null) 
 	badge.visible = false
 	badge.add_theme_font_size_override(&"font_size", 11)
 	row.add_child(badge)
+	var issue := Label.new()
+	issue.visible = false
+	issue.mouse_filter = MOUSE_FILTER_STOP
+	issue.add_theme_font_size_override(&"font_size", 11)
+	row.add_child(issue)
 	add_child(row)
-	_pages[id] = {"row": row, "button": b, "badge": badge, "group": _group}
+	_pages[id] = {"row": row, "button": b, "badge": badge, "issue": issue, "group": _group}
 	_apply_filter()
 	return b
 
@@ -105,6 +110,22 @@ func set_badge(id: StringName, text: String, col := TwkFormStyle.ACCENT) -> void
 	l.text = text
 	l.visible = text != ""
 	l.add_theme_color_override(&"font_color", col)
+
+
+## Validation issues of a page ([{level, msg}], see TwkValidation): "⚠ 2" after it.
+func set_validation(id: StringName, issues: Array) -> void:
+	if not _pages.has(id):
+		return
+	var l: Label = _pages[id].issue
+	l.text = TwkValidation.summary(issues)
+	l.visible = l.text != ""
+	if l.visible:
+		l.add_theme_color_override(&"font_color", TwkValidation.COLORS[TwkValidation.worst(issues)])
+		l.tooltip_text = TwkValidation.messages(issues)
+
+
+func validation_text(id: StringName) -> String:
+	return (_pages[id].issue as Label).text if _pages.has(id) else ""
 
 
 func badge_text(id: StringName) -> String:

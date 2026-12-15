@@ -45,6 +45,9 @@ var only_changed := false:
 var neutral_fn := Callable()
 ## only_changed: show "N fields changed" above the form.
 var show_changed_count := true
+## Callable(target) -> [{prop, level: &"error" | &"warning", msg}], run on every target
+## of the form after each edit: rows get a marker, sections a count (TwkValidation).
+var validate_fn := Callable()
 
 var _refreshers: Array[Callable] = []
 var _updating := false
@@ -60,6 +63,8 @@ var _rows: Array = []
 ## [{title, slot, body}] sections of the last build
 var _sections: Array = []
 var _count_label: Label
+## [{target, prop, level, msg}] of the last validation
+var _issues: Array = []
 
 
 static func register_widget(kind: StringName, builder: Callable) -> void:
@@ -112,6 +117,7 @@ func rebuild() -> void:
 		add_params(self, schema.call())
 	if only_changed:
 		on_refresh(_update_sections)
+	_issues = TwkValidation.run(self, _rows)
 	refresh()
 
 
@@ -145,6 +151,8 @@ func add_params(parent: Control, params: Array) -> void:
 				into = _make_fold_body(p, slot, into)
 			_sections.append({"title": p.label, "slot": slot, "body": into if into != parent else null,
 					"fold": _fold_id(p) if p.data.get("foldable", false) else ""})
+			if validate_fn.is_valid():
+				TwkValidation.add_section_marker(self, slot, _sections.size() - 1)
 		else:
 			var b: Callable = _builders.get(p.kind, Callable())
 			if b.is_valid():
@@ -154,13 +162,39 @@ func add_params(parent: Control, params: Array) -> void:
 				l.text = "[no widget for kind '%s']" % p.kind
 				slot.add_child(l)
 		var tracked := only_changed and is_value_param(p)
-		if tracked:
+		if is_value_param(p):
 			_rows.append({"p": p, "slot": slot, "section": _sections.size() - 1})
 		if p.visible_fn.is_valid() or tracked:
 			var fn: Callable = p.visible_fn
 			on_refresh(func() -> void:
 				if is_instance_valid(slot):
 					slot.visible = (not fn.is_valid() or fn.call()) and (not tracked or _row_shown(p)))
+
+
+# ------------------------------------------------------------------ validation
+
+## Issues of the last validation: [{target, prop, level, msg}].
+func issues() -> Array:
+	return _issues
+
+
+func issues_for(target: Object, prop: StringName) -> Array:
+	return _issues.filter(func(i: Dictionary) -> bool: return i.target == target and StringName(i.get("prop", &"")) == prop)
+
+
+## Issues of the rows in section `index` (in build order).
+func section_issues(index: int) -> Array:
+	var out: Array = []
+	for r: Dictionary in _rows:
+		if r.section == index:
+			out.append_array(issues_for(r.p.target, r.p.prop))
+	return out
+
+
+## Runs validate_fn again and refreshes the markers.
+func validate() -> void:
+	_issues = TwkValidation.run(self, _rows)
+	refresh()
 
 
 # ------------------------------------------------------------------ changes only
@@ -408,6 +442,8 @@ func add_hint(slot: Control, p: TwkParam) -> void:
 ## `get_default` () -> {prop: value} (default: the script default of p.prop).
 ## `describe` (defaults: Dictionary) -> String customises the tooltip.
 func add_reset(h: HBoxContainer, p: TwkParam, get_default := Callable(), what := "default", describe := Callable()) -> void:
+	if validate_fn.is_valid() and is_value_param(p):
+		TwkValidation.add_row_marker(self, h, p)
 	if only_changed and is_value_param(p):
 		var x := Button.new()
 		x.text = "✕"
@@ -499,6 +535,7 @@ func _commit(target: Object, values: Dictionary, label: String, rebuild_after: b
 
 func _after_change(target: Object, prop: StringName, rebuild_after: bool) -> void:
 	edited.emit(target, prop)
+	_issues = TwkValidation.run(self, _rows)
 	if not is_inside_tree():
 		return
 	if rebuild_after:

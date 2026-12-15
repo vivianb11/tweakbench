@@ -60,7 +60,10 @@ var _styles := {
 	&"locked": {"alpha": 0.4, "border": Color(1, 1, 1, 0.15)},
 	&"warning": {"border": Color(1.0, 0.7, 0.25), "icon_overlay": "!"},
 	&"empty": {"alpha": 0.3, "fill": false},
+	&"error": {"border": Color(1.0, 0.42, 0.38), "icon_overlay": "!!"},
 }
+## "row_id/item_id" -> validation issues
+var _validation := {}
 var _drop_marker := {}  # {row, index} while a drag hovers
 
 
@@ -90,6 +93,21 @@ func get_rows() -> Array:
 func set_state_style(state: StringName, style: Dictionary) -> void:
 	_styles[state] = style
 	queue_redraw()
+
+
+## Validation issues of a step ([{level, msg}], see TwkValidation): it takes the
+## &"warning" or &"error" look on top of its state, and the messages in its tooltip.
+func set_validation(row_id: StringName, item_id: StringName, issues: Array) -> void:
+	var k := "%s/%s" % [row_id, item_id]
+	if issues.is_empty():
+		_validation.erase(k)
+	else:
+		_validation[k] = issues
+	queue_redraw()
+
+
+func validation_of(row_id: StringName, item_id: StringName) -> Array:
+	return _validation.get("%s/%s" % [row_id, item_id], [])
 
 
 ## {row: index, item: index} of an item, or {} if absent.
@@ -192,6 +210,9 @@ func _draw() -> void:
 func _draw_item(r: int, i: int, item: Dictionary, row_col: Color, rad: float, f: Font) -> void:
 	var st := style_of(item.get("state", &"normal"))
 	var sel: bool = _rows[r].get("id") == selected_row and item.get("id") == selected_item and selected_item != &""
+	var level := TwkValidation.worst(validation_of(_rows[r].get("id", &""), item.get("id", &"")))
+	if level != &"":
+		st.merge(_styles.get(level, {}), true)
 	if sel:
 		st.merge(_styles[&"selected"], true)
 	var c := nav(item_center(r, i))
@@ -298,7 +319,9 @@ func _get_tooltip(at: Vector2) -> String:
 	if h.item < 0:
 		return "Add a step"
 	var item: Dictionary = _rows[h.row].items[h.item]
-	return str(item.get("tip", item.get("title", "")))
+	var tip := str(item.get("tip", item.get("title", "")))
+	var issues := validation_of(_rows[h.row].get("id", &""), item.get("id", &""))
+	return tip if issues.is_empty() else tip + "\n" + TwkValidation.messages(issues)
 
 
 func _get_drag_data(at: Vector2) -> Variant:

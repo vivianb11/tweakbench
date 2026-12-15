@@ -32,6 +32,7 @@ static var _done := false
 ## line asks for this screen.
 static func register(screen_id: String, open_fn: Callable) -> void:
 	_screens[screen_id] = open_fn
+	_hook_exit()
 	var req := requested()
 	if req.is_empty():
 		return
@@ -39,6 +40,23 @@ static func register(screen_id: String, open_fn: Callable) -> void:
 	if req.screen == screen_id and not _done:
 		_done = true
 		_take.call_deferred(req, open_fn)
+
+
+static func unregister(screen_id: String) -> void:
+	_screens.erase(screen_id)
+
+
+## Callables of other scripts held in a static var crash or leak at exit: drop them
+## when the tree closes (as TwkFormat does).
+static func _hook_exit() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null or tree.root.tree_exiting.is_connected(_on_tree_exit):
+		return
+	tree.root.tree_exiting.connect(_on_tree_exit)
+
+
+static func _on_tree_exit() -> void:
+	_screens.clear()
 
 
 ## The shot asked on the command line: {screen, page, out, delay}, or {}.
