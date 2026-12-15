@@ -35,7 +35,13 @@ var used := {}
 var unsaved := {}
 
 var _list: Array = []
-var _disk_state := {}
+var _tracker := _make_tracker()
+
+
+static func _make_tracker() -> TwkDirtyTracker:
+	var t := TwkDirtyTracker.new()
+	t.external_as_own_file = false  # "also_save" sub-files are part of the preset
+	return t
 
 
 func add(def: Dictionary) -> void:
@@ -164,7 +170,8 @@ static func fresh_load(path: String, was: Resource = null) -> Resource:
 
 ## Call after any edit of res[key]: recomputes its unsaved state and notifies.
 func edited(key: String) -> void:
-	unsaved[key] = _snapshot(res.get(key)) != _disk_state.get(key)
+	var r: Resource = res.get(key)
+	unsaved[key] = _tracker.check(r) if r else false
 	changed.emit()
 
 
@@ -176,34 +183,22 @@ func any_unsaved(keys: Array = []) -> bool:
 	return false
 
 
+## Re-reads the disk state of res[key] (unsaved state through TwkDirtyTracker).
 func _mark_disk_state(key: String) -> void:
 	var r: Resource = res.get(key)
-	var disk: Resource = null
-	if r and r.resource_path != "" and ResourceLoader.exists(r.resource_path):
-		disk = ResourceLoader.load(r.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
-	_disk_state[key] = _snapshot(disk)
-	unsaved[key] = _snapshot(r) != _disk_state[key]
+	for w in _tracker.watched():
+		if not res.values().has(w):
+			_tracker.unwatch(w)
+	if r == null:
+		unsaved[key] = false
+		return
+	_tracker.watch(r)
+	unsaved[key] = _tracker.is_dirty(r)
 
 
-## Comparable copy of a resource's saved properties (sub-resources included).
-## Floats are rounded so 4.5 typed back counts as unchanged.
+## Comparable copy of a resource (kept for callers; see TwkDirtyTracker.snapshot).
 static func _snapshot(v: Variant) -> Variant:
-	if v is Resource:
-		# Ask the script (non-@tool resources don't flag their vars in get_property_list()).
-		var d := {}
-		var sc := (v as Resource).get_script() as Script
-		if sc:
-			for p in sc.get_script_property_list():
-				if p.usage & PROPERTY_USAGE_STORAGE:
-					d[p.name] = _snapshot((v as Resource).get(p.name))
-		return d
-	if v is Array:
-		return (v as Array).map(func(x): return _snapshot(x))
-	if v is float:
-		return snappedf(v, 0.00001)
-	if v is Vector3:
-		return (v as Vector3).snappedf(0.00001)
-	return v
+	return TwkDirtyTracker.snapshot(v)
 
 
 # ------------------------------------------------------------------ write
