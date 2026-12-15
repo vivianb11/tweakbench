@@ -3,7 +3,7 @@ extends Control
 ## Run examples/demo.tscn (F6). Screenshot of a page from the command line:
 ##   godot --path <project> res://addons/tweakbench/examples/demo.tscn -- \
 ##       --twk-shot=tweakbench_demo:steps --twk-shot-out=/tmp/steps.png
-## Pages: form, steps, compare, chart, preview, assets.
+## Pages: form, steps, compare, chart, preview, assets, table.
 
 const DIR := "res://addons/tweakbench/examples/"
 const STATE := "tweakbench_demo"
@@ -22,6 +22,7 @@ var compare: TwkCompareTable
 var chart: TwkChart
 var view: TwkViewport3D
 var assets: TwkAssetGrid
+var table: TwkTable
 var status: Label
 var _steps_param: TwkParam
 
@@ -184,6 +185,18 @@ func _build_pages() -> void:
 		TwkToast.show(self, "Icon set to " + path.get_file(), &"success"))
 	tabs.add_child(assets)
 
+	# Table: every item side by side; sort by a header, hide columns with "Columns".
+	table = TwkTable.new()
+	table.name = "Table"
+	table.undo_redo = undo
+	table.state_key = STATE
+	table.edited.connect(func(target: Object, _p: StringName) -> void:
+		dirty.check(target)
+		if target == item:
+			form.refresh()
+		_refresh_views())
+	tabs.add_child(table)
+
 
 # ------------------------------------------------------------------ item
 
@@ -244,6 +257,13 @@ func _refresh_views() -> void:
 		rows.append({"id": StringName(it.path), "title": r.display_name, "items": steps,
 				"color": TwkFormStyle.ACCENT if r == item else Color(0.55, 0.62, 0.8)})
 	tracks.set_rows(rows)
+	var all := index.get_items().map(func(it: Dictionary) -> Resource: return it.res)
+	if table.get_rows() != all:
+		table.set_rows(all)
+		if table.columns().is_empty():
+			table.auto_columns({"skip": [&"notes"]})
+	else:
+		table.refresh()
 	for i in item.steps.size():
 		tracks.set_validation(StringName(item.resource_path), StringName("s%d" % i), _validate(item.steps[i]))
 	var cols := ["Base"]
