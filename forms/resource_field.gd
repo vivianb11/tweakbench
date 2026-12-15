@@ -4,7 +4,8 @@ extends RefCounted
 ## The resource picker field of TwkParamForm (kind &"resource"):
 ##   TwkParam.resource(item, &"icon", "Icon", "Texture2D")
 ## In the editor it is an EditorResourcePicker (drag from the FileSystem dock, Quick
-## Load, Clear…). At runtime: a thumbnail, a path field and a Clear button.
+## Load, Clear…). At runtime: a thumbnail, a path field, a browse button (TwkAssetGrid;
+## folder from data "browse_dir", default res://) and a Clear button.
 
 ## Thumbnail size at runtime.
 const THUMB := 24
@@ -69,6 +70,13 @@ static func _build_runtime(form: TwkParamForm, p: TwkParam, h: HBoxContainer, ba
 			form.refresh()
 			return
 		set_res.call(r))
+	var browse := Button.new()
+	browse.text = "…"
+	browse.tooltip_text = "Pick a file"
+	browse.pressed.connect(func() -> void:
+		TwkAssetGrid.popup(h, {"dirs": [p.data.get("browse_dir", "res://")], "cls": base},
+				func(path: String) -> void: set_res.call(ResourceLoader.load(path))))
+	h.add_child(browse)
 	var clear := Button.new()
 	clear.text = "✕"
 	clear.tooltip_text = "Clear"
