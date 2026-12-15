@@ -84,7 +84,7 @@ static func _ensure_builtins() -> void:
 	register_widget(&"note", TwkFormWidgets.build_note)
 	register_widget(&"info", TwkFormWidgets.build_info)
 	register_widget(&"button", TwkFormWidgets.build_button)
-	register_widget(&"list", TwkFormWidgets.build_list)
+	register_widget(&"list", TwkListField.build)
 
 
 func _ready() -> void:

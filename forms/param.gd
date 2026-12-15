@@ -262,8 +262,10 @@ static func button(l: String, action: Callable) -> TwkParam:
 
 
 ## Editable array of Resources: each item shows item_schema(item, index) -> Array[TwkParam]
-## under a header with a remove button; `factory()` -> Resource enables "+ Add".
-## title_fn(item) -> String names each item (default: display_name or index).
+## under a header with a remove button and an item menu; `factory()` -> Resource enables
+## "+ Add" and insert. title_fn(item) -> String names each item (default: display_name,
+## resource_name or index). Options: reorderable(), duplicable(), max_items(),
+## min_items(), foldable(), item_badge(), renamable() (see TwkListField).
 static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
 		factory := Callable(), title_fn := Callable()) -> TwkParam:
 	var r := _make(&"list", obj, p, l)
@@ -271,6 +273,36 @@ static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
 	r.data.factory = factory
 	r.data.title_fn = title_fn
 	return r
+
+
+## list(): drag grip + Move up / down to reorder items.
+func reorderable() -> TwkParam:
+	data.reorderable = true
+	return self
+
+
+## list(): "Duplicate" in the item menu (deep copy, inserted after the item).
+func duplicable() -> TwkParam:
+	data.duplicable = true
+	return self
+
+
+## list(): no "+ Add" / insert past `n` items.
+func max_items(n: int) -> TwkParam:
+	data.max_items = n
+	return self
+
+
+## list(): items can't be removed below `n`.
+func min_items(n: int) -> TwkParam:
+	data.min_items = n
+	return self
+
+
+## list(): a small badge before each item's title: fn(item, index) -> String ("" = none).
+func item_badge(fn: Callable) -> TwkParam:
+	data.item_badge_fn = fn
+	return self
 
 
 ## list(): each item's title can be renamed by double-clicking it (edits `prop`
