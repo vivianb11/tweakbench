@@ -38,6 +38,8 @@ var _updating := false
 ## fold id -> open
 var _folds := {}
 var _fold_arrow: Button
+## "<target id>:<prop>" -> last value before "Keep" was ticked (optional rows)
+var _kept := {}
 
 
 static func register_widget(kind: StringName, builder: Callable) -> void:
@@ -54,6 +56,8 @@ static func _ensure_builtins() -> void:
 	register_widget(&"flags", TwkFormWidgets.build_flags)
 	register_widget(&"color", TwkFormWidgets.build_color)
 	register_widget(&"text", TwkFormWidgets.build_text)
+	register_widget(&"text_multi", TwkFormWidgets.build_text_multi)
+	register_widget(&"resource", TwkResourceField.build)
 	register_widget(&"vec3", TwkFormWidgets.build_vec3)
 	register_widget(&"section", TwkFormWidgets.build_section)
 	register_widget(&"sub", TwkFormWidgets.build_sub)
@@ -195,7 +199,41 @@ func row(slot: Control, p: TwkParam) -> HBoxContainer:
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	h.add_child(l)
 	slot.add_child(h)
+	if p.data.has("optional"):
+		_add_keep_toggle(h, p)
 	return h
+
+
+## optional(): the "Keep" toggle; while ticked, the row's widgets are hidden.
+func _add_keep_toggle(h: HBoxContainer, p: TwkParam) -> void:
+	var opt: Dictionary = p.data.optional
+	var sentinel: Variant = opt.sentinel
+	var key := "%d:%s" % [p.target.get_instance_id() if p.target else 0, p.prop]
+	var keep := CheckBox.new()
+	keep.text = opt.keep_label
+	keep.tooltip_text = "Ticked: not set here (%s)" % fmt_value(sentinel)
+	keep.focus_mode = Control.FOCUS_NONE
+	h.add_child(keep)
+	keep.toggled.connect(func(on: bool) -> void:
+		if on:
+			_kept[key] = p.get_value()
+			commit(p.target, p.prop, sentinel, p.label)
+			return
+		var v: Variant = _kept.get(key)
+		for candidate in [opt.initial, p.default_value(), type_convert(0, typeof(sentinel))]:
+			if v != null and not same(v, sentinel):
+				break
+			v = candidate
+		commit(p.target, p.prop, v, p.label))
+	on_refresh(func() -> void:
+		if not is_instance_valid(keep):
+			return
+		var kept := same(p.get_value(), sentinel)
+		keep.set_pressed_no_signal(kept)
+		for i in range(1, h.get_child_count()):
+			var c := h.get_child(i) as Control
+			if c and c != keep:
+				c.visible = not kept)
 
 
 ## Grey derived-value line under a widget, fed by p.hint_fn.

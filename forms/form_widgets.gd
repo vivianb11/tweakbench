@@ -142,6 +142,32 @@ static func build_text(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> 
 			e.text = str(p.get_value()))
 
 
+static func build_text_multi(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
+	var e := TextEdit.new()
+	e.text = str(p.get_value())
+	e.tooltip_text = p.tooltip if p.tooltip != "" else "Ctrl+Enter or click away to apply"
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	e.scroll_fit_content_height = true
+	e.custom_minimum_size.y = 32
+	var is_name: bool = p.get_value() is StringName
+	var apply := func() -> void:
+		form.commit(p.target, p.prop, StringName(e.text) if is_name else e.text, p.label, p.rebuild_on_change)
+	e.focus_exited.connect(apply)
+	e.gui_input.connect(func(ev: InputEvent) -> void:
+		var k := ev as InputEventKey
+		if k and k.pressed and k.ctrl_pressed and k.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			apply.call()
+			e.accept_event())
+	var h := form.row(slot, p)
+	h.add_child(e)
+	form.add_reset(h, p)
+	form.add_hint(slot, p)
+	form.on_refresh(func() -> void:
+		if is_instance_valid(e) and not e.has_focus():
+			e.text = str(p.get_value()))
+
+
 static func build_vec3(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 	var h := form.row(slot, p)
 	var spins: Array[Range] = []

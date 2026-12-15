@@ -71,6 +71,19 @@ static func text(obj: Object, p: StringName, l := "") -> TwkParam:
 	return _make(&"text", obj, p, l)
 
 
+## Multi-line text: grows with its content, commits on focus out or Ctrl+Enter.
+static func text_multi(obj: Object, p: StringName, l := "") -> TwkParam:
+	return _make(&"text_multi", obj, p, l)
+
+
+## A Resource slot: EditorResourcePicker in the editor, path + Clear at runtime.
+## `base_class`: engine class or script class_name it must be.
+static func resource(obj: Object, p: StringName, l := "", base_class := "Resource") -> TwkParam:
+	var r := _make(&"resource", obj, p, l)
+	r.data.base_class = base_class
+	return r
+
+
 ## Vector3 as three spin boxes (x / y / z).
 static func vec3(obj: Object, p: StringName, l := "") -> TwkParam:
 	var r := _make(&"vec3", obj, p, l)
@@ -231,6 +244,14 @@ func with_data(extra: Dictionary) -> TwkParam:
 func foldable(default_open := true) -> TwkParam:
 	data.foldable = true
 	data.fold_default = default_open
+	return self
+
+
+## While the value equals `sentinel` (meaning "not set, keep what is there"), the row
+## shows a `keep_label` toggle instead of the widget. Unticking it restores the last
+## value, else `initial`, else the script default (rows built with form.row()).
+func optional(sentinel: Variant, keep_label := "Keep", initial: Variant = null) -> TwkParam:
+	data.optional = {"sentinel": sentinel, "keep_label": keep_label, "initial": initial}
 	return self
 
 
