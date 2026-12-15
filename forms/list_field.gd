@@ -112,6 +112,16 @@ static func duplicate_item(form: TwkParamForm, p: TwkParam, index: int) -> void:
 	form.commit(p.target, p.prop, a, "Duplicate " + item_title(p, a[index], index), true)
 
 
+## Inserts a copy of the clipboard's resource at `index`.
+static func paste_new(form: TwkParamForm, p: TwkParam, index: int) -> void:
+	var r := TwkClipboard.resource()
+	if r == null or size_of(p) >= int(p.data.get("max_items", 1 << 30)):
+		return
+	var a: Array = (p.get_value() as Array).duplicate()
+	a.insert(clampi(index, 0, a.size()), r)
+	form.commit(p.target, p.prop, a, "Paste item", true)
+
+
 ## Saves the item to its own file and puts that file in the list (it is no longer embedded).
 static func save_as_file(form: TwkParamForm, p: TwkParam, index: int, path: String) -> void:
 	var a: Array = (p.get_value() as Array).duplicate()
@@ -238,6 +248,16 @@ static func item_menu(form: TwkParamForm, p: TwkParam, i: int) -> Array:
 	if p.data.get("duplicable", false):
 		m.append({"label": "Duplicate", "action": func() -> void: duplicate_item(form, p, i),
 				"disabled": n >= int(p.data.get("max_items", 1 << 30))})
+	if item is Resource:
+		m.append({"separator": true})
+		m.append({"label": "Copy", "action": func() -> void: TwkClipboard.copy_resource(item)})
+		m.append({"label": "Paste values", "action": func() -> void: TwkClipboard.paste_resource(form, item),
+				"disabled": not TwkClipboard.has_resource_for(item)})
+		m.append({"label": "Paste changed fields only", "action": func() -> void:
+				TwkClipboard.paste_resource(form, item, true, form.neutral_fn),
+				"disabled": not TwkClipboard.has_resource_for(item)})
+		m.append({"label": "Paste as new item", "action": func() -> void: paste_new(form, p, i + 1),
+				"disabled": not TwkClipboard.has_resource_for(item) or n >= int(p.data.get("max_items", 1 << 30))})
 	var extra: Callable = p.data.get("extra_menu_fn", Callable())
 	if extra.is_valid():
 		m.append({"separator": true})

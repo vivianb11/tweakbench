@@ -337,7 +337,22 @@ func row(slot: Control, p: TwkParam) -> HBoxContainer:
 	slot.add_child(h)
 	if p.data.has("optional"):
 		_add_keep_toggle(h, p)
+	if is_value_param(p):
+		h.gui_input.connect(func(ev: InputEvent) -> void:
+			var mb := ev as InputEventMouseButton
+			if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+				TwkMenu.popup(h, h.get_screen_position() + mb.position, row_menu(p))
+				h.accept_event())
 	return h
+
+
+## Right-click menu of a row: copy / paste its value.
+func row_menu(p: TwkParam) -> Array:
+	return [
+		{"label": "Copy %s" % p.label, "action": func() -> void: TwkClipboard.copy_value(p.target, p.prop)},
+		{"label": "Paste", "action": func() -> void: TwkClipboard.paste_value(self, p.target, p.prop),
+				"disabled": not TwkClipboard.has_value_for(p.target, p.prop)},
+	]
 
 
 ## optional(): the "Keep" toggle; while ticked, the row's widgets are hidden.
