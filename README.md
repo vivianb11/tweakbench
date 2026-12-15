@@ -110,13 +110,9 @@ godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.pn
 
 ## Changes
 
-### 1.4
-
-New: `TwkTable` (spreadsheet view) and `TwkParamForm.targets` (one form over several objects, `TwkMultiTarget`), each with a demo page. No behaviour changes: a form without `targets` works as before, and with `targets` set and no `schema` it shows every export of the first target.
-
 ### 1.3
 
-New: `TwkParam.auto_all()`, the changes-only mode, resource picker, optional values, multi-line text, richer lists, `TwkTrackView`, `TwkResourceIndex`, `TwkDirtyTracker`, `TwkShot`, `TwkCompareTable`, `TwkChart`, 3D previews, `TwkAssetGrid`, `TwkMenu`, `TwkToast`, `TwkLayoutState`, foldable sections, `TwkClipboard`, validation, and the demo.
+New: `TwkParam.auto_all()`, the changes-only mode, resource picker, optional values, multi-line text, richer lists, `TwkTrackView`, `TwkResourceIndex`, `TwkDirtyTracker`, `TwkShot`, `TwkCompareTable`, `TwkChart`, 3D previews, `TwkAssetGrid`, `TwkMenu`, `TwkToast`, `TwkLayoutState`, foldable sections, `TwkClipboard`, validation, `TwkTable` (spreadsheet view), `TwkParamForm.targets` (one form over several objects, `TwkMultiTarget`), and the demo.
 
 Behaviour changes to know when updating:
 
