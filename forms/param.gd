@@ -107,38 +107,128 @@ static func flags(obj: Object, p: StringName, l: String, values: Array) -> TwkPa
 	return r
 
 
-## Reads type, range, step, suffix and enum names from the property's @export hints.
+## Reads type, range, step, suffix, enum names, multi-line text, resource class and
+## typed arrays of resources from the property's @export hints.
 static func auto(obj: Object, p: StringName, l := "") -> TwkParam:
-	for info in obj.get_property_list():
-		if info.name != String(p):
-			continue
-		var hint: int = info.hint
-		var hs: String = info.hint_string
-		match info.type:
-			TYPE_BOOL:
-				return check(obj, p, l)
-			TYPE_COLOR:
-				return color(obj, p, l)
-			TYPE_STRING, TYPE_STRING_NAME:
-				return text(obj, p, l)
-			TYPE_INT when hint == PROPERTY_HINT_ENUM:
-				var names: Array = []
-				for part in hs.split(","):
-					names.append(part.get_slice(":", 0).strip_edges())
-				return choice(obj, p, l, names)
-		var r := num(obj, p, l)
-		if info.type == TYPE_INT:
-			r.step_value = 1.0
-		if hint == PROPERTY_HINT_RANGE:
-			var parts := hs.split(",")
-			if parts.size() >= 2:
-				r.limits(parts[0].to_float(), parts[1].to_float(), parts[2].to_float() if parts.size() > 2 and parts[2].is_valid_float() else r.step_value)
-			for part in parts:
-				if part.begins_with("suffix:"):
-					r.unit(StringName(part.trim_prefix("suffix:")))
-		return r
-	push_warning("TwkParam.auto: no property '%s' on %s" % [p, obj])
+	if obj == null:
+		push_warning("Tweakbench: TwkParam.auto(null, %s)" % p)
+		return note("(no object for %s)" % p)
+	for info in _prop_list(obj) + obj.get_property_list():
+		if info.name == String(p):
+			return _from_info(obj, info, l)
+	push_warning("Tweakbench: TwkParam.auto: no property '%s' on %s" % [p, obj])
 	return note("(missing property %s)" % p)
+
+
+## Every exported property of `obj`, in declaration order: @export_group becomes a
+## section(), @export_subgroup a sub(). Options:
+##   skip: [names], only: [names], groups: [group titles],
+##   label_fn: Callable(prop: StringName) -> String,
+##   sections: false to leave groups out (used for list items).
+static func auto_all(obj: Object, opts := {}) -> Array:
+	var out: Array = []
+	if obj == null:
+		push_warning("Tweakbench: TwkParam.auto_all(null)")
+		return out
+	var skip: Array = opts.get("skip", [])
+	var only: Array = opts.get("only", [])
+	var groups: Array = opts.get("groups", [])
+	var label_fn: Callable = opts.get("label_fn", Callable())
+	var sections: bool = opts.get("sections", true)
+	var group := ""
+	var pending: Array = []  # section / sub waiting for their first property
+	for info in _prop_list(obj):
+		var usage: int = info.usage
+		if usage & PROPERTY_USAGE_CATEGORY:
+			continue
+		if usage & PROPERTY_USAGE_GROUP:
+			group = info.name
+			pending = [section(group)] if group != "" else []
+			continue
+		if usage & PROPERTY_USAGE_SUBGROUP:
+			pending = pending.filter(func(x: TwkParam) -> bool: return x.kind == &"section")
+			if info.name != "":
+				pending.append(sub(info.name))
+			continue
+		var pname: String = info.name
+		if not (usage & PROPERTY_USAGE_EDITOR) or pname == "script" or pname.begins_with("resource_") or pname.begins_with("metadata/"):
+			continue
+		if StringName(pname) in skip or pname in skip:
+			continue
+		if not only.is_empty() and not (StringName(pname) in only or pname in only):
+			continue
+		if not groups.is_empty() and not group in groups:
+			continue
+		if sections:
+			out.append_array(pending)
+		pending = []
+		out.append(_from_info(obj, info, label_fn.call(StringName(pname)) if label_fn.is_valid() else ""))
+	return out
+
+
+## The object's script properties (groups included, in order), else its own list.
+static func _prop_list(obj: Object) -> Array:
+	var sc := obj.get_script() as Script
+	return sc.get_script_property_list() if sc else obj.get_property_list()
+
+
+static func _from_info(obj: Object, info: Dictionary, l: String) -> TwkParam:
+	var p := StringName(info.name)
+	var hint: int = info.hint
+	var hs: String = info.hint_string
+	match info.type:
+		TYPE_BOOL:
+			return check(obj, p, l)
+		TYPE_COLOR:
+			return color(obj, p, l)
+		TYPE_VECTOR3:
+			return vec3(obj, p, l)
+		TYPE_STRING, TYPE_STRING_NAME:
+			if hint == PROPERTY_HINT_MULTILINE_TEXT:
+				return text_multi(obj, p, l)
+			if hint == PROPERTY_HINT_ENUM:
+				return pick(obj, p, l if l != "" else String(p).capitalize(), Array(hs.split(",")), "none")
+			return text(obj, p, l)
+		TYPE_INT when hint == PROPERTY_HINT_ENUM:
+			var names: Array = []
+			for part in hs.split(","):
+				names.append(part.get_slice(":", 0).strip_edges())
+			return choice(obj, p, l if l != "" else String(p).capitalize(), names)
+		TYPE_INT, TYPE_FLOAT:
+			var r := num(obj, p, l)
+			if info.type == TYPE_INT:
+				r.step_value = 1.0
+			if hint == PROPERTY_HINT_RANGE:
+				var parts := hs.split(",")
+				if parts.size() >= 2:
+					r.limits(parts[0].to_float(), parts[1].to_float(), parts[2].to_float() if parts.size() > 2 and parts[2].is_valid_float() else r.step_value)
+				for part in parts:
+					if part.begins_with("suffix:"):
+						r.unit(StringName(part.trim_prefix("suffix:")))
+			return r
+		TYPE_OBJECT when hint == PROPERTY_HINT_RESOURCE_TYPE:
+			return resource(obj, p, l, hs)
+		TYPE_ARRAY when (hint == PROPERTY_HINT_TYPE_STRING and hs.begins_with("%d/" % TYPE_OBJECT)) \
+				or (hint == PROPERTY_HINT_ARRAY_TYPE and class_factory(hs).is_valid()):
+			# exported: "24/17:ClassName"; plain typed array: "ClassName"
+			var cls := hs.get_slice(":", 1) if hs.contains(":") else hs
+			return list(obj, p, l if l != "" else String(p).capitalize(),
+					func(item: Object, _i: int) -> Array: return auto_all(item, {"sections": false}),
+					class_factory(cls))
+	var shown := l if l != "" else String(p).capitalize()
+	return note("%s: %s" % [shown, TwkParamForm.fmt_value(obj.get(p))])
+
+
+## Callable() -> new instance of an engine class or a script class_name (invalid
+## when it can't be made).
+static func class_factory(cls: String) -> Callable:
+	if ClassDB.class_exists(cls):
+		return (func() -> Object: return ClassDB.instantiate(cls)) if ClassDB.can_instantiate(cls) else Callable()
+	for g in ProjectSettings.get_global_class_list():
+		if String(g["class"]) == cls:
+			var path: String = g.path
+			return func() -> Object: return (load(path) as Script).new()
+	return Callable()
 
 
 ## Starts a section. With a card style, the parameters after it go inside the card.
