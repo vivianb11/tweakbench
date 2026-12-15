@@ -3,50 +3,179 @@ class_name TwkPageList
 extends VBoxContainer
 ## Sidebar list of pages grouped under accent headings (the card look).
 ##   var list := TwkPageList.new()
+##   list.show_search = true                    # optional filter field on top
+##   list.foldable_groups = true                # optional: click a heading to fold it
+##   list.state_key = "my_tool"                 # optional: remember folds + selected page
 ##   list.add_group("Bodies")
-##   list.add_page(&"star", "Red dwarf", "tooltip")
+##   list.add_page(&"star", "Red dwarf", "tooltip", icon)
+##   list.set_badge(&"star", "●", Color.ORANGE)  # unsaved dot, a count…
 ##   list.page_selected.connect(show_page)
 ##   list.select(&"star")          # highlights without emitting
+## TwkResourceIndex.fill(list) fills it from resource files.
 
 signal page_selected(id: StringName)
 
 ## Share one group between several lists (e.g. one list per tab) so only one
 ## button is highlighted overall.
 var group := ButtonGroup.new()
-var _buttons := {}
+## A search field on top filtering pages by title.
+var show_search := false:
+	set(v):
+		show_search = v
+		if _search:
+			_search.visible = v
+## Group headings fold their pages when clicked.
+var foldable_groups := false
+## Tool id for TwkLayoutState (folded groups, last selected page). Empty: not kept.
+var state_key := ""
+
+## id -> {row, button, badge, group}
+var _pages := {}
+## title -> {header, open}
+var _groups := {}
+var _group := ""
+var _search: LineEdit
+
+
+func _init() -> void:
+	_search = LineEdit.new()
+	_search.placeholder_text = "Search…"
+	_search.clear_button_enabled = true
+	_search.visible = show_search
+	_search.text_changed.connect(func(_t: String) -> void: _apply_filter())
+	add_child(_search, false, INTERNAL_MODE_FRONT)
 
 
 func add_group(title: String) -> void:
 	add_child(HSeparator.new())
-	var h := Label.new()
-	h.text = title.to_upper()
-	h.add_theme_font_size_override(&"font_size", 12)
-	h.add_theme_color_override(&"font_color", TwkFormStyle.ACCENT)
+	_group = title
+	var open := bool(TwkLayoutState.get_value(state_key, "group:" + title, true))
+	var h: Control
+	if foldable_groups:
+		var b := Button.new()
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = FOCUS_NONE
+		b.add_theme_color_override(&"font_color", TwkFormStyle.ACCENT)
+		b.add_theme_font_size_override(&"font_size", 12)
+		b.pressed.connect(func() -> void: set_group_open(title, not _groups[title].open))
+		h = b
+	else:
+		var l := Label.new()
+		l.add_theme_font_size_override(&"font_size", 12)
+		l.add_theme_color_override(&"font_color", TwkFormStyle.ACCENT)
+		h = l
 	add_child(h)
+	_groups[title] = {"header": h, "open": open}
+	_update_header(title)
 
 
-func add_page(id: StringName, title: String, tip := "") -> Button:
+func add_page(id: StringName, title: String, tip := "", icon: Texture2D = null) -> Button:
+	var row := HBoxContainer.new()
 	var b := Button.new()
 	b.text = title
+	b.icon = icon
+	b.expand_icon = false
 	b.toggle_mode = true
 	b.button_group = group
 	b.flat = true
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.tooltip_text = tip
-	b.pressed.connect(func() -> void: page_selected.emit(id))
-	add_child(b)
-	_buttons[id] = b
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.pressed.connect(func() -> void:
+		TwkLayoutState.set_value(state_key, "page", String(id))
+		page_selected.emit(id))
+	row.add_child(b)
+	var badge := Label.new()
+	badge.visible = false
+	badge.add_theme_font_size_override(&"font_size", 11)
+	row.add_child(badge)
+	add_child(row)
+	_pages[id] = {"row": row, "button": b, "badge": badge, "group": _group}
+	_apply_filter()
 	return b
 
 
+## A small text after a page's title ("" hides it).
+func set_badge(id: StringName, text: String, col := TwkFormStyle.ACCENT) -> void:
+	if not _pages.has(id):
+		return
+	var l: Label = _pages[id].badge
+	l.text = text
+	l.visible = text != ""
+	l.add_theme_color_override(&"font_color", col)
+
+
+func badge_text(id: StringName) -> String:
+	return (_pages[id].badge as Label).text if _pages.has(id) else ""
+
+
 func button(id: StringName) -> Button:
-	return _buttons.get(id)
+	return _pages[id].button if _pages.has(id) else null
 
 
 func has_page(id: StringName) -> bool:
-	return _buttons.has(id)
+	return _pages.has(id)
+
+
+func page_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_pages.keys())
+	return out
 
 
 func select(id: StringName) -> void:
-	if _buttons.has(id):
-		(_buttons[id] as Button).set_pressed_no_signal(true)
+	if _pages.has(id):
+		(_pages[id].button as Button).set_pressed_no_signal(true)
+
+
+## The page selected last time (state_key), or &"" — select() it to restore.
+func saved_page() -> StringName:
+	return StringName(str(TwkLayoutState.get_value(state_key, "page", "")))
+
+
+## Removes every page and group (the search text stays).
+func clear() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_pages.clear()
+	_groups.clear()
+	_group = ""
+
+
+## Filters pages by title (what the search field does).
+func filter(text: String) -> void:
+	_search.text = text
+	_apply_filter()
+
+
+func set_group_open(title: String, open: bool) -> void:
+	if not _groups.has(title):
+		return
+	_groups[title].open = open
+	TwkLayoutState.set_value(state_key, "group:" + title, open)
+	_update_header(title)
+	_apply_filter()
+
+
+func is_page_shown(id: StringName) -> bool:
+	return _pages.has(id) and (_pages[id].row as Control).visible
+
+
+func _update_header(title: String) -> void:
+	var g: Dictionary = _groups[title]
+	var text := title.to_upper()
+	if foldable_groups:
+		text = ("▾ " if g.open else "▸ ") + text
+	g.header.set(&"text", text)
+
+
+func _apply_filter() -> void:
+	var q := _search.text.strip_edges().to_lower()
+	for id in _pages:
+		var pg: Dictionary = _pages[id]
+		var open: bool = _groups[pg.group].open if _groups.has(pg.group) else true
+		var match_q := q == "" or (pg.button as Button).text.to_lower().contains(q)
+		(pg.row as Control).visible = match_q and (open or q != "")
