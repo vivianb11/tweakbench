@@ -1,0 +1,36 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Texture2D" path="res://addons/tweakbench/examples/icons/circle_orange.png" id="1_i61k4"]
+[ext_resource type="Script" path="res://addons/tweakbench/examples/demo_item.gd" id="2_37p47"]
+[ext_resource type="Script" path="res://addons/tweakbench/examples/demo_step.gd" id="3_ny1ua"]
+[ext_resource type="Texture2D" path="res://addons/tweakbench/examples/icons/circle_blue.png" id="4_ie62i"]
+[ext_resource type="Texture2D" path="res://addons/tweakbench/examples/icons/circle_green.png" id="5_mnqwq"]
+
+[sub_resource type="Resource" id="Resource_3im4u"]
+script = ExtResource("3_ny1ua")
+display_name = "Step 1"
+amount = 10.0
+cost = 100
+icon = ExtResource("1_i61k4")
+
+[sub_resource type="Resource" id="Resource_2au6s"]
+script = ExtResource("3_ny1ua")
+display_name = "Step 2"
+amount = 15.0
+cost = 250
+icon = ExtResource("4_ie62i")
+
+[sub_resource type="Resource" id="Resource_lyn5e"]
+script = ExtResource("3_ny1ua")
+display_name = "Step 3"
+amount = 22.0
+cost = 400
+icon = ExtResource("5_mnqwq")
+
+[resource]
+script = ExtResource("2_37p47")
+display_name = "Alpha"
+icon = ExtResource("1_i61k4")
+scale_mult = 1.5
+delay = 0.5
+steps = Array[Resource]([SubResource("Resource_3im4u"), SubResource("Resource_2au6s"), SubResource("Resource_lyn5e")])

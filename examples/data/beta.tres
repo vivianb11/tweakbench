@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Texture2D" path="res://addons/tweakbench/examples/icons/circle_blue.png" id="1_8nhh8"]
+[ext_resource type="Script" path="res://addons/tweakbench/examples/demo_item.gd" id="2_vhxa2"]
+[ext_resource type="Texture2D" path="res://addons/tweakbench/examples/icons/circle_orange.png" id="3_6xss7"]
+[ext_resource type="Script" path="res://addons/tweakbench/examples/demo_step.gd" id="4_0k6kw"]
+
+[sub_resource type="Resource" id="Resource_fux6y"]
+script = ExtResource("4_0k6kw")
+display_name = "Step 1"
+amount = 5.0
+cost = 50
+icon = ExtResource("3_6xss7")
+
+[sub_resource type="Resource" id="Resource_ibmvh"]
+script = ExtResource("4_0k6kw")
+display_name = "Step 2"
+amount = 5.0
+cost = 120
+icon = ExtResource("1_8nhh8")
+
+[resource]
+script = ExtResource("2_vhxa2")
+display_name = "Beta"
+icon = ExtResource("1_8nhh8")
+steps = Array[Resource]([SubResource("Resource_fux6y"), SubResource("Resource_ibmvh")])
