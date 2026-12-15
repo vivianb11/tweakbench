@@ -41,6 +41,14 @@ var only_changed := false:
 		only_changed = v
 		if is_inside_tree():
 			rebuild()
+## Several objects of one class edited at once (TwkMultiTarget): rows of targets[0]
+## write them all in one undo step, differing values show "—". No schema: every
+## export of targets[0]. [] = off.
+var targets: Array = []:
+	set(v):
+		targets = TwkMultiTarget.checked(v)
+		if is_inside_tree():
+			rebuild()
 ## Callable(target, prop) -> neutral value (default: the property's script default).
 var neutral_fn := Callable()
 ## only_changed: show "N fields changed" above the form.
@@ -113,8 +121,8 @@ func rebuild() -> void:
 	_count_label = null
 	if only_changed:
 		_add_changed_header()
-	if schema.is_valid():
-		add_params(self, schema.call())
+	add_params(self, TwkMultiTarget.schema_of(self))
+	TwkMultiTarget.decorate(self)
 	if only_changed:
 		on_refresh(_update_sections)
 	_issues = TwkValidation.run(self, _rows)
@@ -483,7 +491,7 @@ func add_reset(h: HBoxContainer, p: TwkParam, get_default := Callable(), what :=
 		var shown := PackedStringArray()
 		for k in props:
 			if d.has(k):
-				if not same(p.target.get(k), d[k]):
+				if TwkMultiTarget.fan(self, p.target).any(func(o: Object) -> bool: return not same(o.get(k), d[k])):
 					differs = true
 				shown.append(fmt_value(d[k]) + (suffix if d[k] is float or d[k] is int else ""))
 		b.modulate.a = 1.0 if differs else 0.0  # keeps its slot: no layout jump
@@ -498,7 +506,8 @@ func commit(target: Object, prop: StringName, v: Variant, label: String, rebuild
 	var old: Variant = target.get(prop)
 	if typeof(old) == TYPE_INT and typeof(v) == TYPE_FLOAT:
 		v = int(round(v))
-	if typeof(old) == typeof(v) and old == v and not (v is Array):
+	if TwkMultiTarget.fan(self, target).all(func(o: Object) -> bool:
+			return typeof(o.get(prop)) == typeof(v) and o.get(prop) == v and not (v is Array)):
 		return
 	_commit(target, {prop: v}, label, rebuild_after, UndoRedo.MERGE_DISABLE if rebuild_after else UndoRedo.MERGE_ENDS)
 
@@ -517,9 +526,11 @@ func _commit(target: Object, values: Dictionary, label: String, rebuild_after: b
 			undo_redo.create_action("%s: %s" % [action_prefix, label], mode, target)
 		else:
 			undo_redo.create_action("%s: %s" % [action_prefix, label], mode)
-		for k in values:
-			undo_redo.add_do_property(target, k, values[k])
-			undo_redo.add_undo_property(target, k, target.get(k))
+		var objs := TwkMultiTarget.fan(self, target)
+		for i in objs.size():
+			for k in values:
+				undo_redo.add_do_property(objs[i], k, TwkMultiTarget.value_for(values[k], i))
+				undo_redo.add_undo_property(objs[i], k, objs[i].get(k))
 		if undo_redo.get_class() == "EditorUndoRedoManager":
 			undo_redo.add_do_method(self, &"_after_change", target, first, rebuild_after)
 			undo_redo.add_undo_method(self, &"_after_change", target, first, rebuild_after)
@@ -528,13 +539,16 @@ func _commit(target: Object, values: Dictionary, label: String, rebuild_after: b
 			undo_redo.add_undo_method(_after_change.bind(target, first, rebuild_after))
 		undo_redo.commit_action()
 	else:
-		for k in values:
-			target.set(k, values[k])
+		var objs := TwkMultiTarget.fan(self, target)
+		for i in objs.size():
+			for k in values:
+				objs[i].set(k, TwkMultiTarget.value_for(values[k], i))
 		_after_change(target, first, rebuild_after)
 
 
 func _after_change(target: Object, prop: StringName, rebuild_after: bool) -> void:
-	edited.emit(target, prop)
+	for o in TwkMultiTarget.fan(self, target):
+		edited.emit(o, prop)
 	_issues = TwkValidation.run(self, _rows)
 	if not is_inside_tree():
 		return

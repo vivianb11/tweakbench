@@ -3,7 +3,7 @@ extends Control
 ## Run examples/demo.tscn (F6). Screenshot of a page from the command line:
 ##   godot --path <project> res://addons/tweakbench/examples/demo.tscn -- \
 ##       --twk-shot=tweakbench_demo:steps --twk-shot-out=/tmp/steps.png
-## Pages: form, steps, compare, chart, preview, assets, table.
+## Pages: form, steps, compare, chart, preview, assets, table, edit all.
 
 const DIR := "res://addons/tweakbench/examples/"
 const STATE := "tweakbench_demo"
@@ -23,6 +23,7 @@ var chart: TwkChart
 var view: TwkViewport3D
 var assets: TwkAssetGrid
 var table: TwkTable
+var multi: TwkParamForm
 var status: Label
 var _steps_param: TwkParam
 
@@ -197,6 +198,20 @@ func _build_pages() -> void:
 		_refresh_views())
 	tabs.add_child(table)
 
+	# Edit all: one form over every item; differing values show "—".
+	var multi_scroll := ScrollContainer.new()
+	multi_scroll.name = "Edit all"
+	multi = TwkParamForm.new()
+	multi.undo_redo = undo
+	multi.style = TwkFormStyle.cards()
+	multi.edited.connect(func(target: Object, _p: StringName) -> void:
+		dirty.check(target)
+		if target == item:
+			form.refresh()
+		_refresh_views())
+	multi_scroll.add_child(multi)
+	tabs.add_child(multi_scroll)
+
 
 # ------------------------------------------------------------------ item
 
@@ -264,6 +279,10 @@ func _refresh_views() -> void:
 			table.auto_columns({"skip": [&"notes"]})
 	else:
 		table.refresh()
+	if multi.targets != all:
+		multi.targets = all
+	else:
+		multi.refresh()
 	for i in item.steps.size():
 		tracks.set_validation(StringName(item.resource_path), StringName("s%d" % i), _validate(item.steps[i]))
 	var cols := ["Base"]
