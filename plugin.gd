@@ -21,3 +21,7 @@ const ID := "tweakbench"
 
 func _get_plugin_name() -> String:
 	return "Tweakbench"
+
+
+func _enter_tree() -> void:
+	TwkShot.watch()  # a --twk-shot run fails cleanly if no tool registers the screen
