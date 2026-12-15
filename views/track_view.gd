@@ -47,7 +47,7 @@ var row_spacing := 96.0
 var title_width := 120.0
 ## Callable(row_id, item_id, to_row_id, to_index) -> bool. Default: same row only.
 var can_move_fn := Callable()
-## Tool id for TwkLayoutState (nothing stored yet; kept for the common API).
+## Tool id for TwkLayoutState: the selected step is remembered and restored by set_rows().
 var state_key := ""
 
 var selected_row: StringName = &""
@@ -82,6 +82,10 @@ func set_rows(rows: Array) -> void:
 	if find_item(selected_row, selected_item).is_empty():
 		selected_row = &""
 		selected_item = &""
+		var saved := str(TwkLayoutState.get_value(state_key, "selected", "")).split("/")
+		if saved.size() == 2 and not find_item(StringName(saved[0]), StringName(saved[1])).is_empty():
+			selected_row = StringName(saved[0])
+			selected_item = StringName(saved[1])
 	queue_redraw()
 
 
@@ -125,6 +129,7 @@ func find_item(row_id: StringName, item_id: StringName) -> Dictionary:
 func select(row_id: StringName, item_id: StringName, silent := false) -> void:
 	selected_row = row_id
 	selected_item = item_id
+	TwkLayoutState.set_value(state_key, "selected", "%s/%s" % [row_id, item_id])
 	queue_redraw()
 	if not silent:
 		item_selected.emit(row_id, item_id)
