@@ -111,7 +111,7 @@ godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.pn
 
 ## Changes
 
-### 1.4
+### 1.3.1
 
 New:
 
