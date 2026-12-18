@@ -166,9 +166,16 @@ func page_ids() -> Array[StringName]:
 	return out
 
 
+## Highlights a page without emitting page_selected; the row selected before (in
+## this list or another sharing `group`) is unpressed.
 func select(id: StringName) -> void:
-	if _pages.has(id):
-		(_pages[id].button as Button).set_pressed_no_signal(true)
+	if not _pages.has(id):
+		return
+	var b: Button = _pages[id].button
+	for other in group.get_buttons():
+		if other != b and other.button_pressed:
+			other.set_pressed_no_signal(false)
+	b.set_pressed_no_signal(true)
 
 
 ## The page selected last time (state_key), or &"" — select() it to restore.
