@@ -12,6 +12,7 @@ Made for Godot 4.6.
 |---|---|---|
 | `forms/` | `TwkParamForm`, `TwkParam`, `TwkFormStyle`, `TwkCardStyle`, `TwkFormat` | Editable forms built from a schema, with undo / redo, reset, hints and units. Work in the editor and at runtime. `TwkParam.auto_all(obj)` builds a whole grouped form from an object's exports. |
 | `forms/` | `TwkFormWidgets`, `TwkResourceField`, `TwkListField` | The form's field kinds: numbers, text, multi-line text, colours, choices, resource picker, optional values ("Keep"), and lists (reorder, duplicate, insert, limits, folding, badges, save as file / embed). |
+| `forms/` | `TwkValueFields` | More field kinds: lists of numbers / texts (`TwkParam.values`), one entry of a list (`num_at`), a sub-resource's own form with changes only (`subform`), references to existing files picked into an array (`refs`). |
 | `forms/` | `TwkFieldPicker` | "Changes only" mode (`form.only_changed`): hides fields at their neutral value, "+ Add field" shows one, ✕ resets it. |
 | `forms/` | `TwkValidation` | `form.validate_fn`: row markers, section counts; the same results on page lists and track views. |
 | `forms/` | `TwkMultiTarget` | `form.targets = [a, b, c]`: one form over several objects of a class; differing values show "—", an edit writes them all in one undo step. |
@@ -29,7 +30,7 @@ Made for Godot 4.6.
 | `views/` | `TwkTrackView` | Rows of steps (badges, states, connectors, "+" slot, drag to reorder). |
 | `views/` | `TwkTable` | Spreadsheet: objects as rows, properties as columns, cells are the form's fields (undo), sort by column, column chooser, frozen first column. |
 | `views/` | `TwkCompareTable` | Values across columns, better / worse highlighted. |
-| `views/` | `TwkNodeGraph` | Node editor (Blender style): typed sockets, wires, zones that hold nodes, add menu, drag and drop from lists, save / load. |
+| `views/` | `TwkNodeGraph` | Node editor (Blender style): typed sockets, wires, zones that hold nodes (renamed in place), add menu, drag and drop from lists, per-element options (deletable, renamable, movable, resizable), quiet building and user-only change signals, save / load. |
 | `views/` | `TwkViewport3D` | 3D view with look / orbit camera, overlay labels, model previews (`show_scene`, `frame`, turntable). |
 | `screen/` | `TwkToolbar` | Top-bar buttons that use those shortcuts. |
 | `screen/` | `TwkPageList`, `TwkSceneTabs`, `TwkEditorBar` | Grouped page sidebar (search, icons, badges, folding groups), scene tabs, editor bar. |
@@ -97,7 +98,7 @@ Open `examples/demo.tscn` and run it (F6). It shows forms, the changes-only mode
 
 ## Screenshots from the command line
 
-A tool registers its screen with `TwkShot.register(screen_id, open_fn)`; then (not with `--headless`, a renderer is needed):
+A tool registers its screen with `TwkShot.register(screen_id, open_fn)` (an editor main screen also gives its name: `register(screen_id, open_fn, "My Tool")`, and TwkShot switches to it before capturing); then (not with `--headless`, a renderer is needed):
 
 ```sh
 # a runtime screen
@@ -109,6 +110,22 @@ godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.pn
 `--twk-shot=<screen>[:<page>]`, `--twk-shot-out=<path.png>`, `--twk-shot-delay=<seconds>` (default 0.5). Godot quits with exit code 0 once the PNG is saved, 1 on failure or if nothing registers the screen within 30 s.
 
 ## Changes
+
+### 1.4
+
+New:
+
+- `TwkNodeGraph`: double-click a zone's title to rename it; options per node / zone (`add_zone(rect, title, color, id, {"deletable": false, ...})`, `set_options`, `options`); `zone_added`, `zone_removed`, `zone_renamed`, `node_renamed` signals; `begin_build()` / `end_build()` (no signals while building); `user_changed` (user actions only); `set_node_color()`.
+- Forms: `TwkParam.values()` (and `auto()` on `Array[float]` / `[int]` / `[String]` / `Packed*Array`), `num_at()`, `subform()`, `refs()`; `list()` takes `{label: factory}` for several item classes, with `TwkParam.subclass_factories()`; `form.widgets` for kinds of one form only.
+- `TwkPageList.is_group_shown()`; `TwkShot.register(..., main_screen)`.
+
+Behaviour changes to know when updating:
+
+- `TwkNodeGraph.can_link` is asked only for the wires the user draws; `link()` from code no longer asks it.
+- `TwkParam.list(obj, prop, "", ...)`: an empty label now means no section (it used to fall back to the property's name).
+- `TwkParam.auto()` gives an editable field for lists of numbers / texts (it was a read-only note).
+- `TwkPageList` rows are no longer flat buttons: the selected row shows by its text colour and background, icons keep their colours. While searching, groups with no match are hidden.
+- `TwkParamForm.register_widget()` warns when given a method of a node or a lambda made in one (use `form.widgets`).
 
 ### 1.3
 
