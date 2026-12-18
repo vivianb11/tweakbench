@@ -151,8 +151,9 @@ func _zone_input(event: InputEvent) -> bool:
 	var mb := event as InputEventMouseButton
 	if mb and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed and not (mb.shift_pressed or mb.ctrl_pressed or mb.meta_pressed):
-			var z := zone_at(to_graph(mb.position))
-			if z == &"":
+			var at := to_graph(mb.position)
+			var z := zone_at(at)
+			if z == &"" or _near_node(at):
 				return false
 			for c in get_children():
 				if _live(c):
@@ -184,4 +185,15 @@ func _zone_input(event: InputEvent) -> bool:
 			if e:
 				e.position_offset = d.nodes[n] + pos - d.pos
 		return true
+	return false
+
+
+## A point on or next to a node: its ports stick out of it, and a click there starts
+## a wire (GraphEdit handles it), not a zone drag.
+func _near_node(at: Vector2) -> bool:
+	var margin := maxf(get_theme_constant(&"port_hotzone_outer_extent"), 26.0) + 8.0
+	for id in _nodes:
+		var e := _element(id)
+		if e and Rect2(e.position_offset, e.size).grow(margin).has_point(at):
+			return true
 	return false
