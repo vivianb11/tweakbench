@@ -111,6 +111,18 @@ godot --path <project> -e -- --twk-shot=my_tool:page --twk-shot-out=/tmp/page.pn
 
 ## Changes
 
+### 1.3.2
+
+Fixes:
+
+- `TwkPageList.select()` unpresses the row selected before (two rows looked selected).
+- `TwkNodeGraph`: dragging a node out of its zone no longer stretches the zone (the node leaves it).
+- `TwkShot` quits the editor the way closing its window does (a bare quit could crash it after a shot).
+
+New: a zone can be grabbed anywhere on an empty spot of its body (click selects it, drag moves it with its nodes).
+
+Behaviour change: a left drag starting inside a zone moves the zone; to box-select there, hold Shift or Ctrl, or start outside the zone.
+
 ### 1.3.1
 
 New:
