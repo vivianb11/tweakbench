@@ -124,7 +124,21 @@ static func _take(req: Dictionary, open_fn: Callable, main_screen := "") -> void
 	# Quit once the frame is over, with no tool Callable left in the static table.
 	_screens.clear()
 	await tree.process_frame
-	tree.quit.call_deferred(0 if err == OK else 1)
+	_quit(tree, 0 if err == OK else 1)
+
+
+## In the editor a success quits the way closing the window does (the editor stops
+## its preview thread first; a bare SceneTree.quit() can crash on the way out), with
+## SceneTree.quit() as a fallback after 10 s (e.g. an unsaved-changes dialog).
+static func _quit(tree: SceneTree, code: int) -> void:
+	var editor: Node = null
+	if code == 0 and Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+		editor = Engine.get_singleton(&"EditorInterface").get_base_control().get_parent()
+	if editor == null or editor.get_class() != "EditorNode":
+		tree.quit.call_deferred(code)
+		return
+	tree.create_timer(10.0).timeout.connect(func() -> void: tree.quit(code))
+	editor.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 
 
 static func _switch(main_screen: String) -> void:
