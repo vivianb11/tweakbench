@@ -25,7 +25,7 @@ static func build_values(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -
 		var v: Variant = parse_values(e.text, p.get_value())
 		if v == null:
 			form.refresh.call_deferred()
-		else:
+		elif v != p.get_value():  # lists always count as changed in commit()
 			form.commit(p.target, p.prop, v, p.label, p.rebuild_on_change)
 	e.text_submitted.connect(func(_t: String) -> void: apply.call())
 	e.focus_exited.connect(apply)
