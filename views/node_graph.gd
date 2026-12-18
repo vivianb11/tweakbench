@@ -1,6 +1,6 @@
 @tool
 class_name TwkNodeGraph
-extends "node_graph_core.gd"
+extends "node_graph_zones.gd"
 ## Node editor (Blender style): nodes with typed sockets, wires, zones that hold
 ## nodes, an add menu, drag and drop from lists, save / load as a Dictionary.
 ## Tweakbench only draws and edits; what a node or a zone means is up to you.
@@ -21,8 +21,9 @@ extends "node_graph_core.gd"
 ## (drop a wire on empty space to add a node already linked); drag an input wire
 ## off to unlink; Del deletes; Ctrl+D duplicates; box-select with a left drag.
 ## A node dropped inside a zone belongs to it; moving the zone moves its nodes;
-## zones resize from their bottom-right corner; double-click a zone's title to rename
-## it. Wheel zooms, middle-drag pans.
+## zones resize from their bottom-right corner; drag a zone by its title or an empty
+## spot inside it (Shift / Ctrl + drag there box-selects); double-click its title to
+## rename it. Wheel zooms, middle-drag pans.
 ##
 ## Building from code: wrap it in begin_build() / end_build() (no signals, no can_link),
 ## and save on user_changed (user actions only). Per-element options:
@@ -30,7 +31,6 @@ extends "node_graph_core.gd"
 ##   g.set_options(id, {"movable": false})          # deletable, renamable, movable, resizable
 
 const ANY := &"any"
-const ZONE_COLOR := Color(0.45, 0.55, 0.75)
 
 ## An input socket takes one wire: a new one replaces it (Blender style).
 var single_input := true
@@ -45,8 +45,6 @@ var _types := {}
 ## Port types: index = GraphEdit slot type; [0] = any.
 var _port_names: Array[StringName] = [ANY]
 var _port_colors: Array[Color] = [Color(0.7, 0.7, 0.7)]
-## node id → {type, data}
-var _nodes := {}
 ## drag type → {accepts, on_drop}
 var _drops := {}
 var _menu: PopupMenu
@@ -67,6 +65,7 @@ func _init() -> void:
 		_as_user(unlink.bind(a, ap, b, bp)))
 	delete_nodes_request.connect(_on_delete_request)
 	duplicate_nodes_request.connect(func() -> void: _as_user(duplicate_selected))
+	begin_node_move.connect(_on_begin_move)
 	end_node_move.connect(func() -> void:
 		_as_user(func() -> void:
 			refresh_zones()
@@ -290,121 +289,6 @@ func _on_connection_request(from_id: StringName, from_port: int, to_id: StringNa
 	_as_user(_link.bind(from_id, from_port, to_id, to_port, true))
 
 
-# ------------------------------------------------------------------ zones
-
-## Adds a zone (a frame that holds the nodes dropped inside it). Returns its id.
-## opts: see set_options() ({"deletable": false, "renamable": false, "resizable": true…}).
-func add_zone(r: Rect2, title := "Zone", col := ZONE_COLOR, id: StringName = &"", opts := {}) -> StringName:
-	id = id if id != &"" and not has_node(NodePath(id)) else _new_id("z")
-	var f := GraphFrame.new()
-	f.name = id
-	f.title = title
-	f.position_offset = r.position
-	f.size = r.size
-	f.resizable = true
-	f.autoshrink_enabled = false
-	f.tint_color_enabled = true
-	f.tint_color = Color(col, 0.35)
-	f.resize_request.connect(func(s: Vector2) -> void: f.size = s)
-	f.resize_end.connect(func(_s: Vector2) -> void:
-		_as_user(func() -> void:
-			refresh_zones()
-			_emit(&"changed")))
-	add_child(f)
-	_watch_title(f)
-	if not opts.is_empty():
-		set_options(id, opts)
-	refresh_zones()
-	_emit(&"zone_added", [id])
-	_emit(&"changed")
-	return id
-
-
-## Removes a zone; its nodes stay where they are.
-func remove_zone(id: StringName) -> void:
-	var f := _element(id) as GraphFrame
-	if f == null:
-		return
-	for n in get_attached_nodes_of_frame(id):
-		detach_graph_element_from_frame(n)
-		_emit(&"zone_changed", [n, &""])
-	_free(f)
-	_emit(&"zone_removed", [id])
-	_emit(&"changed")
-
-
-func zones() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for c in get_children():
-		if c is GraphFrame and _live(c):
-			out.append(c.name)
-	return out
-
-
-func zone_rect(id: StringName) -> Rect2:
-	var f := _element(id) as GraphFrame
-	return Rect2(f.position_offset, f.size) if f else Rect2()
-
-
-func set_zone_rect(id: StringName, r: Rect2) -> void:
-	var f := _element(id) as GraphFrame
-	if f:
-		f.position_offset = r.position
-		f.size = r.size
-		refresh_zones()
-		_emit(&"changed")
-
-
-func zone_color(id: StringName) -> Color:
-	var f := _element(id) as GraphFrame
-	return Color(f.tint_color, 1.0) if f else Color()
-
-
-func set_zone_color(id: StringName, col: Color) -> void:
-	var f := _element(id) as GraphFrame
-	if f:
-		f.tint_color = Color(col, 0.35)
-		_emit(&"changed")
-
-
-## The zone holding a node (&"" if none).
-func zone_of(id: StringName) -> StringName:
-	var f := get_element_frame(id)
-	return f.name if f else &""
-
-
-func nodes_in(zone: StringName) -> Array[StringName]:
-	return get_attached_nodes_of_frame(zone) if _element(zone) is GraphFrame else [] as Array[StringName]
-
-
-## The smallest zone under a graph point (&"" if none).
-func zone_at(p: Vector2) -> StringName:
-	var best: StringName = &""
-	var area := INF
-	for z in zones():
-		var r := zone_rect(z)
-		if r.has_point(p) and r.get_area() < area:
-			best = z
-			area = r.get_area()
-	return best
-
-
-## Puts every node in the zone its centre is in (called after moves / resizes).
-func refresh_zones() -> void:
-	for id in _nodes:
-		var e := _element(id)
-		var sz := e.size if e.size != Vector2.ZERO else e.get_combined_minimum_size()
-		var z := zone_at(e.position_offset + sz * 0.5)
-		var cur := zone_of(id)
-		if z == cur:
-			continue
-		if cur != &"":
-			detach_graph_element_from_frame(id)
-		if z != &"":
-			attach_graph_element_to_frame(id, z)
-		_emit(&"zone_changed", [id, z])
-
-
 # ------------------------------------------------------------------ delete
 
 func _on_delete_request(names: Array[StringName]) -> void:
@@ -463,6 +347,9 @@ func _type_title(t: StringName) -> String:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _zone_input(event):
+		accept_event()
+		return
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo and k.keycode == KEY_A and k.shift_pressed and not k.ctrl_pressed:
 		open_add_menu(get_local_mouse_position())
