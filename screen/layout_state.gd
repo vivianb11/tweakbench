@@ -15,6 +15,8 @@ extends RefCounted
 ## Runtime storage.
 const PATH := "user://twk_layout.cfg"
 const SECTION_PREFIX := "twk_layout:"
+## Stands for "no default" (EditorSettings logs an error for a missing key without one).
+const _MISSING := "\u0001twk_missing"
 
 static var _cfg: ConfigFile
 
@@ -25,7 +27,8 @@ static func get_value(tool_id: String, key: String, default: Variant = null) -> 
 		return default
 	var es := _editor_settings()
 	if es:
-		return es.get_project_metadata(SECTION_PREFIX + tool_id, key, default)
+		var v: Variant = es.get_project_metadata(SECTION_PREFIX + tool_id, key, _MISSING if default == null else default)
+		return null if v is String and v == _MISSING else v
 	var f := _file()
 	return f.get_value(tool_id, key, default) if f.has_section_key(tool_id, key) else default
 

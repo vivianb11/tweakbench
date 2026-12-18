@@ -47,7 +47,8 @@ func _init() -> void:
 
 
 func add_group(title: String) -> void:
-	add_child(HSeparator.new())
+	var sep := HSeparator.new()
+	add_child(sep)
 	_group = title
 	var open := bool(TwkLayoutState.get_value(state_key, "group:" + title, true))
 	var h: Control
@@ -66,7 +67,7 @@ func add_group(title: String) -> void:
 		l.add_theme_color_override(&"font_color", TwkFormStyle.ACCENT)
 		h = l
 	add_child(h)
-	_groups[title] = {"header": h, "open": open}
+	_groups[title] = {"header": h, "open": open, "sep": sep}
 	_update_header(title)
 
 
@@ -78,7 +79,7 @@ func add_page(id: StringName, title: String, tip := "", icon: Texture2D = null) 
 	b.add_theme_constant_override(&"icon_max_width", 18)
 	b.toggle_mode = true
 	b.button_group = group
-	b.flat = true
+	_style_row(b)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.tooltip_text = tip
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -100,6 +101,25 @@ func add_page(id: StringName, title: String, tip := "", icon: Texture2D = null) 
 	_pages[id] = {"row": row, "button": b, "badge": badge, "issue": issue, "group": _group}
 	_apply_filter()
 	return b
+
+
+## Icons keep their own colours (no theme tint); the selected row shows by its text
+## colour and background.
+func _style_row(b: Button) -> void:
+	for c in [&"icon_normal_color", &"icon_pressed_color", &"icon_hover_color", &"icon_hover_pressed_color",
+			&"icon_focus_color", &"icon_disabled_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override(&"font_pressed_color", TwkFormStyle.ACCENT)
+	b.add_theme_color_override(&"font_hover_pressed_color", TwkFormStyle.ACCENT)
+	for st in [&"normal", &"hover", &"pressed", &"hover_pressed", &"focus", &"disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(TwkFormStyle.ACCENT, {&"hover": 0.08, &"pressed": 0.18, &"hover_pressed": 0.22}.get(st, 0.0))
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 2
+		b.add_theme_stylebox_override(st, sb)
 
 
 ## A small text after a page's title ("" hides it).
@@ -193,10 +213,24 @@ func _update_header(title: String) -> void:
 	g.header.set(&"text", text)
 
 
+## While searching, a group with no match is hidden, heading included.
 func _apply_filter() -> void:
 	var q := _search.text.strip_edges().to_lower()
+	var hits := {}
 	for id in _pages:
 		var pg: Dictionary = _pages[id]
 		var open: bool = _groups[pg.group].open if _groups.has(pg.group) else true
 		var match_q := q == "" or (pg.button as Button).text.to_lower().contains(q)
 		(pg.row as Control).visible = match_q and (open or q != "")
+		if match_q:
+			hits[pg.group] = true
+	for title in _groups:
+		var g: Dictionary = _groups[title]
+		var shown := q == "" or hits.has(title)
+		(g.header as Control).visible = shown
+		(g.sep as Control).visible = shown
+
+
+## Is a group's heading shown (false while a search matches none of its pages)?
+func is_group_shown(title: String) -> bool:
+	return _groups.has(title) and (_groups[title].header as Control).visible

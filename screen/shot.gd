@@ -9,6 +9,11 @@ extends RefCounted
 ##       show_page(page)
 ##       return self)          # the Control to capture (null = the whole window)
 ##
+## Editor main screens: pass the screen's name as `main_screen`; TwkShot switches to it
+## itself, and again before capturing (the editor restores its last main screen after
+## the plugins load), until the returned Control is visible.
+##   TwkShot.register("my_tool", open_fn, "My Tool")
+##
 ## Then, without --headless (it needs a renderer):
 ##   godot --path <project> -e -- --twk-shot=my_tool:speed --twk-shot-out=/tmp/speed.png
 ##   godot --path <project> res://tool.tscn -- --twk-shot=my_tool --twk-shot-out=shot.png --twk-shot-delay=1
@@ -29,8 +34,8 @@ static var _done := false
 
 
 ## open_fn: Callable(page: String) -> Control (or null). Runs the shot if the command
-## line asks for this screen.
-static func register(screen_id: String, open_fn: Callable) -> void:
+## line asks for this screen. main_screen: the editor main screen to show (or "").
+static func register(screen_id: String, open_fn: Callable, main_screen := "") -> void:
 	_screens[screen_id] = open_fn
 	_hook_exit()
 	var req := requested()
@@ -39,7 +44,7 @@ static func register(screen_id: String, open_fn: Callable) -> void:
 	_start_watchdog()
 	if req.screen == screen_id and not _done:
 		_done = true
-		_take.call_deferred(req, open_fn)
+		_take.call_deferred(req, open_fn, main_screen)
 
 
 static func unregister(screen_id: String) -> void:
@@ -98,15 +103,33 @@ static func capture(target: Control, out: String) -> Error:
 	return img.save_png(out)
 
 
-static func _take(req: Dictionary, open_fn: Callable) -> void:
+static func _take(req: Dictionary, open_fn: Callable, main_screen := "") -> void:
 	var tree := Engine.get_main_loop() as SceneTree
+	_switch(main_screen)
 	var target: Variant = open_fn.call(req.page)
 	await tree.create_timer(float(req.delay)).timeout
+	# The editor may have switched to another main screen meanwhile: switch back
+	# (or open again) until the target shows, for up to 3 s.
+	for i in 30:
+		_switch(main_screen)
+		if not (target is Control and is_instance_valid(target)) or (target as Control).is_visible_in_tree():
+			break
+		if main_screen == "":
+			target = open_fn.call(req.page)
+		await tree.create_timer(0.1).timeout
 	await tree.process_frame
 	await tree.process_frame
 	var err := capture(target as Control if is_instance_valid(target) else null, req.out)
 	print("TwkShot: %s -> %s" % ["saved " + req.out if err == OK else "failed", err])
-	tree.quit(0 if err == OK else 1)
+	# Quit once the frame is over, with no tool Callable left in the static table.
+	_screens.clear()
+	await tree.process_frame
+	tree.quit.call_deferred(0 if err == OK else 1)
+
+
+static func _switch(main_screen: String) -> void:
+	if main_screen != "" and Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+		Engine.get_singleton(&"EditorInterface").set_main_screen_editor(main_screen)
 
 
 static func _start_watchdog() -> void:
