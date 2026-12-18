@@ -1,6 +1,6 @@
 @tool
 class_name TwkNodeGraph
-extends GraphEdit
+extends "node_graph_core.gd"
 ## Node editor (Blender style): nodes with typed sockets, wires, zones that hold
 ## nodes, an add menu, drag and drop from lists, save / load as a Dictionary.
 ## Tweakbench only draws and edits; what a node or a zone means is up to you.
@@ -21,25 +21,23 @@ extends GraphEdit
 ## (drop a wire on empty space to add a node already linked); drag an input wire
 ## off to unlink; Del deletes; Ctrl+D duplicates; box-select with a left drag.
 ## A node dropped inside a zone belongs to it; moving the zone moves its nodes;
-## zones resize from their bottom-right corner. Wheel zooms, middle-drag pans.
-
-## Anything the user edited (add, delete, move, link, resize, rename, zone change).
-signal changed
-signal node_added(id: StringName)
-signal node_removed(id: StringName)
-signal linked(from_id: StringName, from_port: int, to_id: StringName, to_port: int)
-signal unlinked(from_id: StringName, from_port: int, to_id: StringName, to_port: int)
-## A node went into a zone (zone = &"" when it left every zone).
-signal zone_changed(node_id: StringName, zone: StringName)
+## zones resize from their bottom-right corner; double-click a zone's title to rename
+## it. Wheel zooms, middle-drag pans.
+##
+## Building from code: wrap it in begin_build() / end_build() (no signals, no can_link),
+## and save on user_changed (user actions only). Per-element options:
+##   g.add_zone(r, "Fixed", col, &"", {"deletable": false, "renamable": false})
+##   g.set_options(id, {"movable": false})          # deletable, renamable, movable, resizable
 
 const ANY := &"any"
 const ZONE_COLOR := Color(0.45, 0.55, 0.75)
 
 ## An input socket takes one wire: a new one replaces it (Blender style).
 var single_input := true
-## Callable(from_id, from_port, to_id, to_port) -> bool: extra link rule.
+## Callable(from_id, from_port, to_id, to_port) -> bool: extra rule for the wires the
+## user draws (links made by code are not asked).
 var can_link: Callable
-## Callable(id) -> bool: may this node / zone be deleted?
+## Callable(id) -> bool: may the user delete this node / zone? (after its "deletable" option)
 var can_delete: Callable
 
 ## type → {title, color, inputs: {name: port type}, outputs, build}
@@ -55,7 +53,6 @@ var _menu: PopupMenu
 var _menu_at := Vector2.ZERO
 var _menu_link := []  # [from_id, from_port] when the menu came from a wire dropped on empty space
 var _drop_hot: StringName = &""
-var _ids := 0
 
 
 func _init() -> void:
@@ -66,12 +63,14 @@ func _init() -> void:
 	focus_mode = FOCUS_ALL
 	tooltip_text = "Right-click / Shift+A: add · drag a socket: link · Del: delete · Ctrl+D: duplicate"
 	connection_request.connect(_on_connection_request)
-	disconnection_request.connect(unlink)
+	disconnection_request.connect(func(a: StringName, ap: int, b: StringName, bp: int) -> void:
+		_as_user(unlink.bind(a, ap, b, bp)))
 	delete_nodes_request.connect(_on_delete_request)
-	duplicate_nodes_request.connect(duplicate_selected)
+	duplicate_nodes_request.connect(func() -> void: _as_user(duplicate_selected))
 	end_node_move.connect(func() -> void:
-		refresh_zones()
-		changed.emit())
+		_as_user(func() -> void:
+			refresh_zones()
+			_emit(&"changed")))
 	popup_request.connect(func(at: Vector2) -> void: open_add_menu(at))
 	connection_to_empty.connect(func(from: StringName, port: int, at: Vector2) -> void:
 		open_add_menu(at, [from, port]))
@@ -114,7 +113,8 @@ func _port(type_name: Variant) -> int:
 # ------------------------------------------------------------------ nodes
 
 ## Adds a node of a registered type at `pos` (graph units). Returns its id.
-func add_node(type: StringName, pos: Vector2, data := {}, id: StringName = &"") -> StringName:
+## opts: see set_options() ({"deletable": false, "movable": false…}).
+func add_node(type: StringName, pos: Vector2, data := {}, id: StringName = &"", opts := {}) -> StringName:
 	assert(_types.has(type), "TwkNodeGraph: unknown node type " + type)
 	var def: Dictionary = _types[type]
 	id = id if id != &"" and not has_node(NodePath(id)) else _new_id("n")
@@ -150,8 +150,11 @@ func add_node(type: StringName, pos: Vector2, data := {}, id: StringName = &"") 
 		build.call(gn, data)
 	_nodes[id] = {"type": type, "data": data}
 	add_child(gn)
-	node_added.emit(id)
-	changed.emit()
+	_watch_title(gn)
+	if not opts.is_empty():
+		set_options(id, opts)
+	_emit(&"node_added", [id])
+	_emit(&"changed")
 	return id
 
 
@@ -167,8 +170,8 @@ func remove_node(id: StringName) -> void:
 		detach_graph_element_from_frame(id)
 	_nodes.erase(id)
 	_free(gn)
-	node_removed.emit(id)
-	changed.emit()
+	_emit(&"node_removed", [id])
+	_emit(&"changed")
 
 
 func nodes() -> Array:
@@ -194,17 +197,11 @@ func move_node(id: StringName, pos: Vector2) -> void:
 	if e:
 		e.position_offset = pos
 		refresh_zones()
-		changed.emit()
+		_emit(&"changed")
 
 
-func set_title(id: StringName, t: String) -> void:
-	var e := _element(id)
-	if e is GraphNode:
-		e.title = t
-		node_data(id)["title"] = t
-	elif e is GraphFrame:
-		e.title = t
-	changed.emit()
+func _on_node_title(id: StringName, t: String) -> void:
+	node_data(id)["title"] = t
 
 
 func selected_ids() -> Array[StringName]:
@@ -230,7 +227,9 @@ func duplicate_selected() -> void:
 	for id in selected_ids():
 		if _nodes.has(id):
 			map[id] = add_node(_nodes[id].type, node_position(id) + Vector2(snapping_distance, snapping_distance) * 2,
-					_nodes[id].data.duplicate(true))
+					_nodes[id].data.duplicate(true), &"", _opts.get(id, {}))
+			if (_element(id) as GraphNode).has_meta(&"twk_color"):
+				set_node_color(map[id], node_color(id))
 	for c in links():
 		if map.has(c[0]) and map.has(c[2]):
 			link(map[c[0]], c[1], map[c[2]], c[3])
@@ -241,8 +240,13 @@ func duplicate_selected() -> void:
 
 # ------------------------------------------------------------------ links
 
-## Links an output to an input. False when the types or `can_link` refuse.
+## Links an output to an input. False when the types refuse (`can_link` is only
+## asked for the wires the user draws).
 func link(from_id: StringName, from_port: int, to_id: StringName, to_port: int) -> bool:
+	return _link(from_id, from_port, to_id, to_port, false)
+
+
+func _link(from_id: StringName, from_port: int, to_id: StringName, to_port: int, ask: bool) -> bool:
 	var a := _element(from_id) as GraphNode
 	var b := _element(to_id) as GraphNode
 	if a == null or b == null or from_id == to_id:
@@ -252,7 +256,7 @@ func link(from_id: StringName, from_port: int, to_id: StringName, to_port: int) 
 	if not is_valid_connection_type(a.get_output_port_type(from_port), b.get_input_port_type(to_port)) \
 			and a.get_output_port_type(from_port) != b.get_input_port_type(to_port):
 		return false
-	if can_link.is_valid() and not can_link.call(from_id, from_port, to_id, to_port):
+	if ask and _build_depth == 0 and can_link.is_valid() and not can_link.call(from_id, from_port, to_id, to_port):
 		return false
 	if is_node_connected(from_id, from_port, to_id, to_port):
 		return true
@@ -261,8 +265,8 @@ func link(from_id: StringName, from_port: int, to_id: StringName, to_port: int) 
 			if c[2] == to_id and c[3] == to_port:
 				unlink(c[0], c[1], c[2], c[3])
 	connect_node(from_id, from_port, to_id, to_port)
-	linked.emit(from_id, from_port, to_id, to_port)
-	changed.emit()
+	_emit(&"linked", [from_id, from_port, to_id, to_port])
+	_emit(&"changed")
 	return true
 
 
@@ -270,8 +274,8 @@ func unlink(from_id: StringName, from_port: int, to_id: StringName, to_port: int
 	if not is_node_connected(from_id, from_port, to_id, to_port):
 		return
 	disconnect_node(from_id, from_port, to_id, to_port)
-	unlinked.emit(from_id, from_port, to_id, to_port)
-	changed.emit()
+	_emit(&"unlinked", [from_id, from_port, to_id, to_port])
+	_emit(&"changed")
 
 
 ## [[from_id, from_port, to_id, to_port], ...]
@@ -283,13 +287,14 @@ func links() -> Array:
 
 
 func _on_connection_request(from_id: StringName, from_port: int, to_id: StringName, to_port: int) -> void:
-	link(from_id, from_port, to_id, to_port)
+	_as_user(_link.bind(from_id, from_port, to_id, to_port, true))
 
 
 # ------------------------------------------------------------------ zones
 
 ## Adds a zone (a frame that holds the nodes dropped inside it). Returns its id.
-func add_zone(r: Rect2, title := "Zone", col := ZONE_COLOR, id: StringName = &"") -> StringName:
+## opts: see set_options() ({"deletable": false, "renamable": false, "resizable": true…}).
+func add_zone(r: Rect2, title := "Zone", col := ZONE_COLOR, id: StringName = &"", opts := {}) -> StringName:
 	id = id if id != &"" and not has_node(NodePath(id)) else _new_id("z")
 	var f := GraphFrame.new()
 	f.name = id
@@ -302,11 +307,16 @@ func add_zone(r: Rect2, title := "Zone", col := ZONE_COLOR, id: StringName = &""
 	f.tint_color = Color(col, 0.35)
 	f.resize_request.connect(func(s: Vector2) -> void: f.size = s)
 	f.resize_end.connect(func(_s: Vector2) -> void:
-		refresh_zones()
-		changed.emit())
+		_as_user(func() -> void:
+			refresh_zones()
+			_emit(&"changed")))
 	add_child(f)
+	_watch_title(f)
+	if not opts.is_empty():
+		set_options(id, opts)
 	refresh_zones()
-	changed.emit()
+	_emit(&"zone_added", [id])
+	_emit(&"changed")
 	return id
 
 
@@ -317,9 +327,10 @@ func remove_zone(id: StringName) -> void:
 		return
 	for n in get_attached_nodes_of_frame(id):
 		detach_graph_element_from_frame(n)
-		zone_changed.emit(n, &"")
+		_emit(&"zone_changed", [n, &""])
 	_free(f)
-	changed.emit()
+	_emit(&"zone_removed", [id])
+	_emit(&"changed")
 
 
 func zones() -> Array[StringName]:
@@ -341,7 +352,7 @@ func set_zone_rect(id: StringName, r: Rect2) -> void:
 		f.position_offset = r.position
 		f.size = r.size
 		refresh_zones()
-		changed.emit()
+		_emit(&"changed")
 
 
 func zone_color(id: StringName) -> Color:
@@ -353,7 +364,7 @@ func set_zone_color(id: StringName, col: Color) -> void:
 	var f := _element(id) as GraphFrame
 	if f:
 		f.tint_color = Color(col, 0.35)
-		changed.emit()
+		_emit(&"changed")
 
 
 ## The zone holding a node (&"" if none).
@@ -391,19 +402,20 @@ func refresh_zones() -> void:
 			detach_graph_element_from_frame(id)
 		if z != &"":
 			attach_graph_element_to_frame(id, z)
-		zone_changed.emit(id, z)
+		_emit(&"zone_changed", [id, z])
 
 
 # ------------------------------------------------------------------ delete
 
 func _on_delete_request(names: Array[StringName]) -> void:
-	for id in names:
-		if can_delete.is_valid() and not can_delete.call(id):
-			continue
-		if _element(id) is GraphFrame:
-			remove_zone(id)
-		else:
-			remove_node(id)
+	_as_user(func() -> void:
+		for id in names:
+			if not allows(id, "deletable") or (can_delete.is_valid() and not can_delete.call(id)):
+				continue
+			if _element(id) is GraphFrame:
+				remove_zone(id)
+			else:
+				remove_node(id))
 
 
 # ------------------------------------------------------------------ add menu
@@ -429,6 +441,10 @@ func open_add_menu(at: Vector2, from := []) -> void:
 
 
 func _on_menu(menu_id: int) -> void:
+	_as_user(_menu_action.bind(menu_id))
+
+
+func _menu_action(menu_id: int) -> void:
 	if menu_id == 100000:
 		add_zone(Rect2(_menu_at, Vector2(320, 200)))
 		return
@@ -437,7 +453,7 @@ func _on_menu(menu_id: int) -> void:
 	if _menu_link.size() == 2:
 		var gn := _element(id) as GraphNode
 		for p in gn.get_input_port_count():
-			if link(_menu_link[0], _menu_link[1], id, p):
+			if _link(_menu_link[0], _menu_link[1], id, p, true):
 				break
 	refresh_zones()
 
@@ -472,8 +488,9 @@ func _drop_data(at: Vector2, data: Variant) -> void:
 	_set_drop_hot(&"")
 	if _takes(at, data):
 		var p := to_graph(at)
-		_drops[data.twk_drag].on_drop.call(data.item, p, zone_at(p))
-		refresh_zones()
+		_as_user(func() -> void:
+			_drops[data.twk_drag].on_drop.call(data.item, p, zone_at(p))
+			refresh_zones())
 
 
 func _takes(at: Vector2, data: Variant) -> bool:
@@ -502,8 +519,9 @@ func _notification(what: int) -> void:
 
 # ------------------------------------------------------------------ save / load
 
-## Everything as plain data: {nodes: [{id, type, pos, zone, data}], zones: [{id, title,
-## color, rect}], links: [[from, port, to, port]]}. Save it with var_to_str or in a Resource.
+## Everything as plain data: {nodes: [{id, type, pos, zone, data, options?}], zones:
+## [{id, title, color, rect, options?}], links: [[from, port, to, port]]}. Save it with
+## var_to_str or in a Resource.
 func to_dict() -> Dictionary:
 	var ns := []
 	for id in _nodes:
@@ -512,6 +530,9 @@ func to_dict() -> Dictionary:
 	var zs := []
 	for z in zones():
 		zs.append({"id": z, "title": (_element(z) as GraphFrame).title, "color": zone_color(z), "rect": zone_rect(z)})
+	for e: Dictionary in ns + zs:
+		if _opts.has(e.id) and not _opts[e.id].is_empty():
+			e.options = _opts[e.id].duplicate()
 	return {"nodes": ns, "zones": zs, "links": links()}
 
 
@@ -519,10 +540,10 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	clear()
 	for z in d.get("zones", []):
-		add_zone(z.rect, z.get("title", "Zone"), z.get("color", ZONE_COLOR), StringName(z.id))
+		add_zone(z.rect, z.get("title", "Zone"), z.get("color", ZONE_COLOR), StringName(z.id), z.get("options", {}))
 	for n in d.get("nodes", []):
 		if _types.has(StringName(n.type)):
-			add_node(StringName(n.type), n.pos, n.get("data", {}).duplicate(true), StringName(n.id))
+			add_node(StringName(n.type), n.pos, n.get("data", {}).duplicate(true), StringName(n.id), n.get("options", {}))
 	refresh_zones()
 	for c in d.get("links", []):
 		link(c[0], c[1], c[2], c[3])
@@ -537,53 +558,4 @@ func clear() -> void:
 		if _live(c):
 			_free(c)
 	_nodes.clear()
-	changed.emit()
-
-
-# ------------------------------------------------------------------ helpers
-
-## Local (screen) point → graph point.
-func to_graph(at: Vector2) -> Vector2:
-	return (at + scroll_offset) / zoom
-
-
-## Frees an element at the end of the frame: GraphEdit may still have deferred calls
-## on it, so it stays a child until then, renamed (its id is free again) and hidden.
-func _free(e: GraphElement) -> void:
-	e.set_meta(&"twk_gone", true)
-	e.name = "_gone_%d" % e.get_instance_id()
-	e.hide()
-	e.queue_free()
-
-
-func _live(c: Node) -> bool:
-	return c is GraphElement and not c.has_meta(&"twk_gone")
-
-
-func _element(id: StringName) -> GraphElement:
-	if id == &"":
-		return null
-	var e := get_node_or_null(NodePath(id)) as GraphElement
-	return e if e and _live(e) else null
-
-
-func _new_id(prefix: String) -> StringName:
-	while true:
-		_ids += 1
-		var id := StringName("%s%d" % [prefix, _ids])
-		if not has_node(NodePath(id)):
-			return id
-	return &""
-
-
-func _style_node(gn: GraphNode, col: Color) -> void:
-	for sel in [false, true]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = col.darkened(0.25) if not sel else col
-		sb.set_corner_radius(CORNER_TOP_LEFT, 6)
-		sb.set_corner_radius(CORNER_TOP_RIGHT, 6)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		gn.add_theme_stylebox_override(&"titlebar_selected" if sel else &"titlebar", sb)
+	_emit(&"changed")
