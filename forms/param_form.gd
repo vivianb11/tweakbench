@@ -11,7 +11,8 @@ extends VBoxContainer
 ##   form.edited.connect(func(_o, _p): cfg.emit_changed())
 ##   add_child(form)
 ##
-## New widget kinds: TwkParamForm.register_widget(&"vec2", func(form, p, slot): ...)
+## New widget kinds: form.widgets[&"vec2"] = func(form, p, slot): ... (this form only), or
+## TwkParamForm.register_widget(&"vec2", builder) for every form (static functions only).
 ## A builder adds its controls to `slot` (use form.row / form.add_hint / form.add_reset /
 ## form.commit) and registers a refresh Callable with form.on_refresh().
 
@@ -20,6 +21,7 @@ signal edited(target: Object, prop: StringName)
 
 const ACCENT := TwkFormStyle.ACCENT
 const HINT_COLOR := TwkFormStyle.HINT
+const _ChangesOnly := preload("changes_only.gd")
 
 ## kind -> Callable(form: TwkParamForm, p: TwkParam, slot: VBoxContainer)
 static var _builders: Dictionary = {}
@@ -56,6 +58,9 @@ var show_changed_count := true
 ## Callable(target) -> [{prop, level: &"error" | &"warning", msg}], run on every target
 ## of the form after each edit: rows get a marker, sections a count (TwkValidation).
 var validate_fn := Callable()
+## kind -> builder for this form only (looked up before register_widget's); safe for
+## lambdas and methods of a screen, which go away with the form.
+var widgets := {}
 
 var _refreshers: Array[Callable] = []
 var _updating := false
@@ -75,12 +80,17 @@ var _count_label: Label
 var _issues: Array = []
 
 
+## Registers a widget kind for every form. The table is static and outlives screens:
+## pass a static function only. A lambda or a method of a node stays referenced after
+## that node is freed and can crash the editor on quit: use form.widgets instead.
 static func register_widget(kind: StringName, builder: Callable) -> void:
+	if builder.get_object() is Node:
+		push_warning("Tweakbench: register_widget(&\"%s\") got a lambda or a node's method: use form.widgets" % kind)
 	_builders[kind] = builder
 
 
 static func _ensure_builtins() -> void:
-	if _builders.has(&"num"):
+	if _builders.has(&"refs"):
 		return
 	register_widget(&"num", TwkFormWidgets.build_num)
 	register_widget(&"bool", TwkFormWidgets.build_bool)
@@ -98,6 +108,10 @@ static func _ensure_builtins() -> void:
 	register_widget(&"info", TwkFormWidgets.build_info)
 	register_widget(&"button", TwkFormWidgets.build_button)
 	register_widget(&"list", TwkListField.build)
+	register_widget(&"values", TwkValueFields.build_values)
+	register_widget(&"num_at", TwkValueFields.build_num_at)
+	register_widget(&"subform", TwkValueFields.build_subform)
+	register_widget(&"refs", TwkValueFields.build_refs)
 
 
 func _ready() -> void:
@@ -120,11 +134,11 @@ func rebuild() -> void:
 	_sections.clear()
 	_count_label = null
 	if only_changed:
-		_add_changed_header()
+		_count_label = _ChangesOnly.add_header(self)
 	add_params(self, TwkMultiTarget.schema_of(self))
 	TwkMultiTarget.decorate(self)
 	if only_changed:
-		on_refresh(_update_sections)
+		on_refresh(_ChangesOnly.update_sections.bind(self, _rows, _sections, _count_label))
 	_issues = TwkValidation.run(self, _rows)
 	refresh()
 
@@ -162,7 +176,7 @@ func add_params(parent: Control, params: Array) -> void:
 			if validate_fn.is_valid():
 				TwkValidation.add_section_marker(self, slot, _sections.size() - 1)
 		else:
-			var b: Callable = _builders.get(p.kind, Callable())
+			var b: Callable = widgets.get(p.kind, _builders.get(p.kind, Callable()))
 			if b.is_valid():
 				b.call(self, p, slot)
 			else:
@@ -246,7 +260,7 @@ func reveal(id: int) -> void:
 	var r: Dictionary = _rows[id]
 	_revealed[_row_key(r.p)] = true
 	refresh()
-	var focus := _first_focusable(r.slot)
+	var focus := _ChangesOnly.first_focusable(r.slot)
 	if focus:
 		(func() -> void:
 			if is_instance_valid(focus) and focus.is_inside_tree():
@@ -269,44 +283,6 @@ func _row_key(p: TwkParam) -> String:
 
 func _row_shown(p: TwkParam) -> bool:
 	return not only_changed or _revealed.has(_row_key(p)) or not is_neutral(p)
-
-
-func _add_changed_header() -> void:
-	var h := HBoxContainer.new()
-	_count_label = Label.new()
-	_count_label.add_theme_color_override(&"font_color", HINT_COLOR)
-	_count_label.size_flags_horizontal = SIZE_EXPAND_FILL
-	_count_label.visible = show_changed_count
-	h.add_child(_count_label)
-	var add := Button.new()
-	add.text = "+ Add field"
-	add.tooltip_text = "Show a field still at its neutral value"
-	add.pressed.connect(func() -> void:
-		TwkFieldPicker.open(add, hidden_fields(), func(id: Variant) -> void: reveal(int(id))))
-	h.add_child(add)
-	add_child(h)
-
-
-func _update_sections() -> void:
-	for i in _sections.size():
-		var rows := _rows.filter(func(r: Dictionary) -> bool: return r.section == i)
-		var any := rows.is_empty() or rows.any(func(r: Dictionary) -> bool: return is_instance_valid(r.slot) and r.slot.visible)
-		var s: Dictionary = _sections[i]
-		if is_instance_valid(s.slot):
-			s.slot.visible = any
-		var body: Control = s.body
-		if body and is_instance_valid(body) and not s.slot.is_ancestor_of(body):
-			body.visible = any and (s.fold == "" or fold_open(s.fold))
-	if _count_label:
-		var n := changed_count()
-		_count_label.text = "%d field%s changed" % [n, "" if n == 1 else "s"]
-
-
-func _first_focusable(n: Node) -> Control:
-	for c in n.find_children("*", "Control", true, false):
-		if (c as Control).focus_mode != Control.FOCUS_NONE and c.is_visible_in_tree():
-			return c
-	return null
 
 
 # ------------------------------------------------------------------ folding

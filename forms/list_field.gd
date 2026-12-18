@@ -12,6 +12,8 @@ extends RefCounted
 ## fields. The ⋯ menu (or a right-click on the header) moves, inserts, duplicates,
 ## saves an item to its own file or embeds it back, and removes. "+" between items
 ## inserts there. Every change is one undo step (the array is committed whole).
+## Several item classes: pass {label: factory} (e.g. TwkParam.subclass_factories("Effect"))
+## and "+ Add" / insert open a menu of them.
 
 ## Item headers' title colour.
 const TITLE_COLOR := Color(0.95, 0.85, 0.7)
@@ -28,11 +30,11 @@ static func build(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 		if c:
 			body = c
 	var drag_type := StringName("twk_list:%d:%s" % [p.target.get_instance_id(), p.prop])
-	var factory: Callable = p.data.get("factory", Callable())
+	var has_factory := not factories(p).is_empty()
 	for i in arr.size():
 		if p.data.get("reorderable", false):
 			body.add_child(_drop_strip(form, p, drag_type, i))
-		elif factory.is_valid() and i > 0:
+		elif has_factory and i > 0:
 			body.add_child(_insert_gap(form, p, i))
 		var item: Variant = arr[i]
 		if item == null:
@@ -45,13 +47,13 @@ static func build(form: TwkParamForm, p: TwkParam, slot: VBoxContainer) -> void:
 		form.add_params(fields, schema_fn.call(item, i))
 	if p.data.get("reorderable", false):
 		body.add_child(_drop_strip(form, p, drag_type, arr.size()))
-	if factory.is_valid():
+	if has_factory:
 		var add := Button.new()
-		add.text = "+ " + (p.data.get("add_label", "Add") as String)
+		add.text = "+ " + (p.data.get("add_label", "Add") as String) + ("…" if factories(p).size() > 1 else "")
 		var full := not can_add(p)
 		add.disabled = full
 		add.tooltip_text = "Limit reached (%d)" % p.data.max_items if full else ""
-		add.pressed.connect(func() -> void: insert(form, p, size_of(p)))
+		add.pressed.connect(func() -> void: _insert_at(form, p, size_of(p), add))
 		body.add_child(add)
 
 
@@ -62,20 +64,51 @@ static func size_of(p: TwkParam) -> int:
 
 
 static func can_add(p: TwkParam) -> bool:
-	return (p.data.get("factory", Callable()) as Callable).is_valid() and size_of(p) < int(p.data.get("max_items", 1 << 30))
+	return not factories(p).is_empty() and size_of(p) < int(p.data.get("max_items", 1 << 30))
+
+
+## {label: Callable() -> item}: the list's factories (one, several or none).
+static func factories(p: TwkParam) -> Dictionary:
+	var many: Dictionary = p.data.get("factories", {})
+	if not many.is_empty():
+		return many
+	var one: Callable = p.data.get("factory", Callable())
+	return {p.data.get("add_label", "Add"): one} if one.is_valid() else {}
 
 
 static func can_remove(p: TwkParam) -> bool:
 	return size_of(p) > int(p.data.get("min_items", 0))
 
 
-## New item from the factory at `index`.
-static func insert(form: TwkParamForm, p: TwkParam, index: int) -> void:
+## New item at `index` from the factory named `kind` (a key of factories(); "" = the first).
+static func insert(form: TwkParamForm, p: TwkParam, index: int, kind := "") -> void:
 	if not can_add(p):
 		return
+	var fs := factories(p)
+	if kind != "" and not fs.has(kind):
+		push_warning("Tweakbench: list '%s' has no factory '%s'" % [p.label, kind])
+		return
+	var key: String = kind if kind != "" else fs.keys()[0]
 	var a: Array = (p.get_value() as Array).duplicate()
-	a.insert(clampi(index, 0, a.size()), (p.data.factory as Callable).call())
-	form.commit(p.target, p.prop, a, "Add " + (p.data.get("add_label", p.label) as String), true)
+	a.insert(clampi(index, 0, a.size()), (fs[key] as Callable).call())
+	var what: String = key if fs.size() > 1 else p.data.get("add_label", p.label)
+	form.commit(p.target, p.prop, a, "Add " + what, true)
+
+
+## Menu entries inserting each kind at `index` (TwkMenu format).
+static func insert_menu(form: TwkParamForm, p: TwkParam, index: int) -> Array:
+	var m: Array = []
+	for k: String in factories(p):
+		m.append({"label": k, "action": func() -> void: insert(form, p, index, k)})
+	return m
+
+
+## Inserts at once with one factory, else opens the menu of kinds under `near`.
+static func _insert_at(form: TwkParamForm, p: TwkParam, index: int, near: Control) -> void:
+	if factories(p).size() <= 1:
+		insert(form, p, index)
+	else:
+		TwkMenu.popup(near, near.get_screen_position() + Vector2(0, near.size.y), insert_menu(form, p, index))
 
 
 static func remove(form: TwkParamForm, p: TwkParam, index: int) -> void:
@@ -242,9 +275,12 @@ static func item_menu(form: TwkParamForm, p: TwkParam, i: int) -> Array:
 	if p.data.get("reorderable", false):
 		m.append({"label": "Move up", "action": func() -> void: move(form, p, i, i - 1), "disabled": i == 0})
 		m.append({"label": "Move down", "action": func() -> void: move(form, p, i, i + 1), "disabled": i >= n - 1})
-	if (p.data.get("factory", Callable()) as Callable).is_valid():
+	if factories(p).size() == 1:
 		m.append({"label": "Insert above", "action": func() -> void: insert(form, p, i), "disabled": not can_add(p)})
 		m.append({"label": "Insert below", "action": func() -> void: insert(form, p, i + 1), "disabled": not can_add(p)})
+	elif factories(p).size() > 1:
+		m.append({"label": "Insert above", "submenu": insert_menu(form, p, i), "disabled": not can_add(p)})
+		m.append({"label": "Insert below", "submenu": insert_menu(form, p, i + 1), "disabled": not can_add(p)})
 	if p.data.get("duplicable", false):
 		m.append({"label": "Duplicate", "action": func() -> void: duplicate_item(form, p, i),
 				"disabled": n >= int(p.data.get("max_items", 1 << 30))})
@@ -315,7 +351,7 @@ static func _insert_gap(form: TwkParamForm, p: TwkParam, at: int) -> Control:
 	b.disabled = not can_add(p)
 	b.mouse_entered.connect(func() -> void: b.modulate.a = 1.0)
 	b.mouse_exited.connect(func() -> void: b.modulate.a = 0.35)
-	b.pressed.connect(func() -> void: insert(form, p, at))
+	b.pressed.connect(func() -> void: _insert_at(form, p, at, b))
 	return b
 
 

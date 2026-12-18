@@ -107,8 +107,42 @@ static func flags(obj: Object, p: StringName, l: String, values: Array) -> TwkPa
 	return r
 
 
-## Reads type, range, step, suffix, enum names, multi-line text, resource class and
-## typed arrays of resources from the property's @export hints.
+## A list of numbers or texts (Array[float] / [int] / [String] / Packed*Array) as
+## comma-separated text.
+static func values(obj: Object, p: StringName, l := "") -> TwkParam:
+	return _make(&"values", obj, p, l)
+
+
+## A number bound to one entry of a list (e.g. a per-level value): editing past the
+## end lengthens the list with its last value first.
+static func num_at(obj: Object, p: StringName, index: int, l := "") -> TwkParam:
+	var r := _make(&"num_at", obj, p, l if l != "" else "%s %d" % [String(p).capitalize(), index + 1])
+	r.data.index = index
+	r.resettable = false
+	return r
+
+
+## A sub-resource slot with the sub-resource's own fields under it, only the changed
+## ones (with "+ Add field") unless .with_data({"only_changed": false}).
+## schema: Callable(sub) -> Array[TwkParam] (default: TwkParam.auto_all(sub)).
+static func subform(obj: Object, p: StringName, l := "", base_class := "Resource", schema := Callable()) -> TwkParam:
+	var r := _make(&"subform", obj, p, l)
+	r.data.base_class = base_class
+	r.data.schema = schema
+	return r
+
+
+## An array of references to existing resource files: tags + an add menu.
+## candidates: Callable() -> Array[Resource] (default: files of the array's class
+## under .with_data({"dirs": [...]}), res:// when not given).
+static func refs(obj: Object, p: StringName, l := "", candidates := Callable()) -> TwkParam:
+	var r := _make(&"refs", obj, p, l)
+	r.data.candidates = candidates
+	return r
+
+
+## Reads type, range, step, suffix, enum names, multi-line text, resource class,
+## lists of numbers / texts and typed arrays of resources from the @export hints.
 static func auto(obj: Object, p: StringName, l := "") -> TwkParam:
 	if obj == null:
 		push_warning("Tweakbench: TwkParam.auto(null, %s)" % p)
@@ -208,6 +242,11 @@ static func _from_info(obj: Object, info: Dictionary, l: String) -> TwkParam:
 			return r
 		TYPE_OBJECT when hint == PROPERTY_HINT_RESOURCE_TYPE:
 			return resource(obj, p, l, hs)
+		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, \
+				TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY:
+			return values(obj, p, l)
+		TYPE_ARRAY when _builtin_element(hint, hs) in [TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME]:
+			return values(obj, p, l)
 		TYPE_ARRAY when (hint == PROPERTY_HINT_TYPE_STRING and hs.begins_with("%d/" % TYPE_OBJECT)) \
 				or (hint == PROPERTY_HINT_ARRAY_TYPE and class_factory(hs).is_valid()):
 			# exported: "24/17:ClassName"; plain typed array: "ClassName"
@@ -217,6 +256,41 @@ static func _from_info(obj: Object, info: Dictionary, l: String) -> TwkParam:
 					class_factory(cls))
 	var shown := l if l != "" else String(p).capitalize()
 	return note("%s: %s" % [shown, TwkParamForm.fmt_value(obj.get(p))])
+
+
+## Element type of a typed array from its hint (TYPE_NIL when not a built-in type).
+static func _builtin_element(hint: int, hs: String) -> int:
+	if hint == PROPERTY_HINT_TYPE_STRING and hs != "":
+		var lead := hs.get_slice(":", 0).get_slice("/", 0)
+		return lead.to_int() if lead.is_valid_int() else TYPE_NIL
+	if hint == PROPERTY_HINT_ARRAY_TYPE:
+		return {"int": TYPE_INT, "float": TYPE_FLOAT, "String": TYPE_STRING, "StringName": TYPE_STRING_NAME}.get(hs, TYPE_NIL)
+	return TYPE_NIL
+
+
+## {label: Callable() -> instance} for every script class extending `base` (an engine
+## class or a class_name), for list() "+ Add" menus. label_fn(class_name) -> String
+## (default: the name capitalized). include_base adds `base` itself.
+static func subclass_factories(base: String, include_base := false, label_fn := Callable()) -> Dictionary:
+	var parent := {}
+	for g in ProjectSettings.get_global_class_list():
+		parent[String(g["class"])] = String(g.base)
+	var names: Array = []
+	for cls: String in parent:
+		var c := cls
+		while parent.has(c) and c != base:
+			c = parent[c]
+		if (c == base or ClassDB.is_parent_class(c, base)) and cls != base:
+			names.append(cls)
+	if include_base:
+		names.append(base)
+	names.sort()
+	var out := {}
+	for cls: String in names:
+		var f := class_factory(cls)
+		if f.is_valid():
+			out[str(label_fn.call(cls)) if label_fn.is_valid() else cls.capitalize()] = f
+	return out
 
 
 ## Callable() -> new instance of an engine class or a script class_name (invalid
@@ -266,11 +340,18 @@ static func button(l: String, action: Callable) -> TwkParam:
 ## "+ Add" and insert. title_fn(item) -> String names each item (default: display_name,
 ## resource_name or index). Options: reorderable(), duplicable(), max_items(),
 ## min_items(), foldable(), item_badge(), renamable() (see TwkListField).
+## `factory` may also be {label: Callable} (several item classes: "+ Add" opens a menu;
+## see subclass_factories()). l = "": no section of its own, the items only.
 static func list(obj: Object, p: StringName, l: String, item_schema: Callable,
-		factory := Callable(), title_fn := Callable()) -> TwkParam:
+		factory: Variant = Callable(), title_fn := Callable()) -> TwkParam:
 	var r := _make(&"list", obj, p, l)
+	r.label = l
 	r.data.item_schema = item_schema
-	r.data.factory = factory
+	if factory is Dictionary:
+		r.data.factories = factory
+		r.data.factory = Callable()
+	else:
+		r.data.factory = factory if factory is Callable else Callable()
 	r.data.title_fn = title_fn
 	return r
 
